@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      { "type": "command", "bash": "./.github/hooks/deny-env.sh", "timeoutSec": 5 }
+    ]
+  }
+}
