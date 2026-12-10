@@ -1,16 +1,17 @@
-import type { Booking, BookingDay, BookingStatistic, ParkingSpotStatistic, User } from '$lib/model/models';
+import type { Booking, BookingDay, BookingStatistic, ParkingLocation, ParkingSpotStatistic, User } from '$lib/model/models';
 import BookingUtils from '$lib/helpers/BookingUtils';
-import { TOTAL_PARKING_SPOTS } from '$lib/constants';
 
 export default class Statistics {
   bookings: Booking[];
   users: User[];
+  location: ParkingLocation;
   startDate: Date;
   endDate = setToMidnight(new Date());
 
-  constructor(bookings: Booking[], users: User[]) {
+  constructor(bookings: Booking[], users: User[], location: ParkingLocation) {
     this.bookings = bookings.filter(booking => booking.date <= this.endDate);
     this.users = users;
+    this.location = location;
     this.startDate = bookings[0]?.date ?? new Date("2024-08-11");
   }
 
@@ -54,7 +55,7 @@ export default class Statistics {
     });
     const parkingSpotStatistics = bookingDays.map(day => ({
       date: day.date,
-      spotsUsed: TOTAL_PARKING_SPOTS - BookingUtils.parkingSpotsLeft(day.bookings, this.users)
+      spotsUsed: this.location.totalSpots - BookingUtils.parkingSpotsLeft(day.bookings, this.location)
     }));
     return parkingSpotStatistics;
   }

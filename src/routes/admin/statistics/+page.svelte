@@ -2,9 +2,9 @@
 	import ParkingSpotUtilization from '$lib/components/statistics/ParkingSpotUtilization.svelte';
 	import Table from '$lib/components/statistics/Table.svelte';
 	import { onMount } from 'svelte';
-	import { GetThemeStatistics, GetAllBookings } from '$lib/Api';
+	import { GetThemeStatistics, GetAllBookings, GetUsers } from '$lib/Api';
 	import Statistics from '$lib/helpers/Statistics';
-	import { users } from '$lib/stores/stores';
+	import { location } from '$lib/stores/stores';
 	import type { BookingStatistic, ParkingSpotStatistic, ThemeStatistic } from '$lib/model/models.js';
 	import Loader from '$lib/components/Loader.svelte';
 	
@@ -19,9 +19,9 @@
 
 	onMount(async () => {
 		try {
-			const bookings = await GetAllBookings(fetch);
+			const [bookings, users] = await Promise.all([GetAllBookings(fetch), GetUsers(fetch)]);
 			themeStatistics = await GetThemeStatistics(fetch);
-			statistics = new Statistics(bookings, $users);
+			statistics = new Statistics(bookings, users, $location);
 			parkingSpotStatistics = statistics.getParkingSpotStatistics();
 			allTimeBookingStatistics = statistics.getBookingStatistics();
 			weeklyBookingStatsistics = statistics.getWeeklyBookingStatistics();
@@ -42,7 +42,7 @@
 	<p>{error}</p>
 {:else}
 	<section>
-		<ParkingSpotUtilization parkingSpotUtilization={parkingSpotStatistics} />
+		<ParkingSpotUtilization parkingSpotUtilization={parkingSpotStatistics} totalSpots={$location.totalSpots} />
 		
 		<Table
 			title="Bookinger siste 7 dager:"

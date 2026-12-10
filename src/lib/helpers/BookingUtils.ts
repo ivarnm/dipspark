@@ -1,11 +1,11 @@
-import { TOTAL_PARKING_SPOTS } from "$lib/constants";
-import type { Booking, BookingDay, User } from "$lib/model/models";
+import type { Booking, BookingDay, ParkingLocation } from "$lib/model/models";
 
-function parkingSpotsLeft(bookings: Booking[], users: User[]) : number {
-  var cancellationBookings = bookings.filter(b => b.isCancellationBooking).length;
-  var normalBookings = bookings.filter(b => !b.isCancellationBooking).length;
-  var defaultParkingSpotUsers = users.filter(u => u.hasPermanentParkingSpot).length;
-  return TOTAL_PARKING_SPOTS - defaultParkingSpotUsers + cancellationBookings - normalBookings;
+type Capacity = Pick<ParkingLocation, 'totalSpots' | 'permanentSpots'>;
+
+function parkingSpotsLeft(bookings: Booking[], location: Capacity) : number {
+  const cancellationBookings = bookings.filter(b => b.isCancellationBooking).length;
+  const normalBookings = bookings.filter(b => !b.isCancellationBooking).length;
+  return location.totalSpots - location.permanentSpots + cancellationBookings - normalBookings;
 }
 
 function groupBookingsByDate(bookings: Booking[], startDate: Date, endDate: Date): BookingDay[] {

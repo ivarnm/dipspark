@@ -1,21 +1,22 @@
 import type { User } from "$lib/model/models";
-import { GetBookingDays, GetUsers } from '$lib/Api';
+import { getBookingDays } from '$lib/server/bookings';
+import { getLocation } from '$lib/server/locations';
 
 import type { LayoutServerLoad } from "./$types"
  
-export const load: LayoutServerLoad = async ({ locals, fetch}) => {
+export const load: LayoutServerLoad = async ({ locals }) => {
   const session = await locals.auth();
   const user = session?.user as User | undefined;
  
   let bookingDays = null;
-  let users = null;
+  let location = null;
   if (user) {
-    [bookingDays, users] = await Promise.all([GetBookingDays(fetch), GetUsers(fetch)]);
+    [bookingDays, location] = await Promise.all([getBookingDays(user), getLocation(user.locationId)]);
   }
 
   return {
     user: user ?? null,
     bookingDays,
-    users
+    location
   }
 }

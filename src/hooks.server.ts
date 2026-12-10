@@ -5,6 +5,14 @@ import type { Handle } from '@sveltejs/kit';
 import type { User } from '$lib/model/models';
 
 
+// Each locals.auth() call is a database lookup, so resolve the session at most once per request
+const sessionCacheHandle: Handle = async ({ event, resolve }) => {
+  const auth = event.locals.auth;
+  let session: ReturnType<typeof auth> | undefined;
+  event.locals.auth = () => (session ??= auth());
+  return await resolve(event);
+};
+
 const authorizationHandle: Handle = async ({ event, resolve }) => {
   const pathname = event.url.pathname;
   if (!pathname.startsWith('/api') && !pathname.startsWith('/admin')) {
@@ -24,4 +32,4 @@ const authorizationHandle: Handle = async ({ event, resolve }) => {
   return await resolve(event);
 };
 
-export const handle = sequence(authenticationHandle, authorizationHandle);
+export const handle = sequence(authenticationHandle, sessionCacheHandle, authorizationHandle);

@@ -5,6 +5,8 @@ export type User = {
   image: string;
   isAdmin: boolean;
   hasPermanentParkingSpot: boolean;
+  locationId: string | null;
+  prefersCharger: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -17,6 +19,16 @@ export type Booking = {
     id: string,
     name: string,
   }
+}
+
+// Named ParkingLocation to avoid clashing with the DOM Location type
+export type ParkingLocation = {
+  id: string,
+  name: string,
+  assignsSpaces: boolean,
+  mapUrl: string | null,
+  totalSpots: number,
+  permanentSpots: number,
 }
 
 export type BookingDay = {

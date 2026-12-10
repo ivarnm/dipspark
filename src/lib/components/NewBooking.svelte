@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { bookingDays, user, users } from '$lib/stores/stores'
+  import { bookingDays, location, user } from '$lib/stores/stores'
   import styles from '$lib/Styles'
   import BookingUtils from "$lib/helpers/BookingUtils"
 	import BookedDate from '$lib/components/BookedDate.svelte';
@@ -23,7 +23,7 @@
     }
   })
 
-  $: spotsLeft = $bookingDays.map(day => BookingUtils.parkingSpotsLeft(day.bookings, $users));
+  $: spotsLeft = $bookingDays.map(day => BookingUtils.parkingSpotsLeft(day.bookings, $location));
 </script>
 
 <div class="container">

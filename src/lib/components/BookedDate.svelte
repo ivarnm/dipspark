@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import { user, users, bookingDays } from "$lib/stores/stores"
+  import { user, location, bookingDays } from "$lib/stores/stores"
   import { BookDay, DeleteBooking, GetBookingDays } from '$lib/Api'
   import styles from '$lib/Styles'
   import DateFormat from "$lib/helpers/DateFormat"
@@ -17,7 +17,7 @@
   const dispatch = createEventDispatcher();
 
   $: formattedDate = DateFormat.localeString(bookingDay.date);
-  $: spotsLeft = () => BookingUtils.parkingSpotsLeft(bookingDay.bookings, $users);
+  $: spotsLeft = () => BookingUtils.parkingSpotsLeft(bookingDay.bookings, $location);
   $: haveBooked = bookingDay.bookings.find(booking => booking.user.id == $user.id);
 
   const handleClick = () => {
