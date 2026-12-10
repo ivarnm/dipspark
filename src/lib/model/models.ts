@@ -37,6 +37,8 @@ export type ParkingLocation = {
   totalSpots: number,
   chargerSpots: number,
   permanentSpots: number,
+  // Active spaces; empty where spaces are hidden from users (Trondheim)
+  spaces: ParkingSpace[],
 }
 
 export type BookingDay = {

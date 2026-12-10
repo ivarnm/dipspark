@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { bookingDays, location, user } from '$lib/stores/stores'
+  import { bookingDays, location, user, wantsCharger } from '$lib/stores/stores'
   import styles from '$lib/Styles'
   import BookingUtils from "$lib/helpers/BookingUtils"
 	import BookedDate from '$lib/components/BookedDate.svelte';
@@ -29,6 +29,14 @@
 <div class="container">
 	<h2>Book parkering</h2>
 
+  {#if $location.assignsSpaces}
+    <label class="checkbox-label charger">
+      <input type="checkbox" bind:checked={$wantsCharger} />
+      Jeg trenger lader
+    </label>
+    <p class="hint">Er det ikke ledig plass av typen du ønsker, får du en av de andre.</p>
+  {/if}
+
 	{#each $bookingDays as bookingDay, i (bookingDay.date)}
     <div class="booked-date">
       <BookedDate {bookingDay} style={dateStyles[i]} />
@@ -53,5 +61,17 @@
 
   .booked-date {
     width: 100%;
+  }
+
+  .charger {
+    align-self: flex-start;
+    color: var(--neutral-100);
+  }
+
+  .hint {
+    align-self: flex-start;
+    margin: 8px 0 0 0;
+    font-size: 15px;
+    color: var(--neutral-70);
   }
 </style>

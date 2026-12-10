@@ -17,7 +17,8 @@ export async function GetBookingDays(fetch: FetchFunction): Promise<BookingDay[]
   }
 }
 
-export async function BookDay(fetch: FetchFunction, request: BookingRequest) {
+// Returns 'full' when there are no parking spaces left that day
+export async function BookDay(fetch: FetchFunction, request: BookingRequest): Promise<Booking | 'full' | undefined> {
   try {
     const response = await fetch("/api/bookings", {
       method: 'POST',
@@ -27,6 +28,9 @@ export async function BookDay(fetch: FetchFunction, request: BookingRequest) {
       body: JSON.stringify(request)
     });
 
+    if (response.status === 409) {
+      return 'full';
+    }
     if (!response.ok) {
       console.error('API Error:', response.statusText);
       return;

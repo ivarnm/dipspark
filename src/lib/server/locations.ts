@@ -30,10 +30,16 @@ export function invalidateLocations() {
 }
 
 async function loadLocations(): Promise<Map<string, ParkingLocation>> {
-  const [locations, spaceCounts, permanentCounts] = await Promise.all([
+  const [locations, spaceCounts, permanentCounts, visibleSpaces] = await Promise.all([
     db.location.findMany({ orderBy: { name: 'asc' } }),
     db.parkingSpace.groupBy({ by: ['locationId', 'hasCharger'], where: { isActive: true }, _count: { _all: true } }),
     db.user.groupBy({ by: ['locationId'], where: { hasPermanentParkingSpot: true }, _count: { _all: true } }),
+    // Only locations that assign spaces show them to users (map), so only those are sent to the client
+    db.parkingSpace.findMany({
+      where: { isActive: true, location: { assignsSpaces: true } },
+      select: { locationId: true, label: true, hasCharger: true },
+      orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }],
+    }),
   ]);
 
   const spots = (locationId: string, onlyChargers: boolean) => spaceCounts
@@ -51,5 +57,8 @@ async function loadLocations(): Promise<Map<string, ParkingLocation>> {
     totalSpots: spots(location.id, false),
     chargerSpots: spots(location.id, true),
     permanentSpots: permanentSpots(location.id),
+    spaces: visibleSpaces
+      .filter(s => s.locationId === location.id)
+      .map(s => ({ label: s.label, hasCharger: s.hasCharger })),
   }]));
 }

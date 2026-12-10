@@ -8,6 +8,10 @@ function parkingSpotsLeft(bookings: Booking[], location: Capacity) : number {
   return location.totalSpots - location.permanentSpots + cancellationBookings - normalBookings;
 }
 
+function chargersLeft(bookings: Booking[], location: Pick<ParkingLocation, 'chargerSpots'>): number {
+  return location.chargerSpots - bookings.filter(b => b.parkingSpace?.hasCharger).length;
+}
+
 function groupBookingsByDate(bookings: Booking[], startDate: Date, endDate: Date): BookingDay[] {
   const bookingDays: { [key: string]: BookingDay } = {};
   for (let date = new Date(startDate); date <= endDate; date.setDate(date.getDate() + 1)) {
@@ -32,6 +36,7 @@ function formatDate(date: Date): string {
 
 export default {
   parkingSpotsLeft,
+  chargersLeft,
   groupBookingsByDate,
   formatDate
 }

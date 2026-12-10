@@ -2,7 +2,7 @@
 	import "../styles/fonts.css"
 	import "../styles/themes.scss"
 	import "../styles/global.scss"
-	import { bookingDays, location, theme, user } from '$lib/stores/stores'
+	import { bookingDays, location, theme, user, wantsCharger } from '$lib/stores/stores'
 	import Logo from "$lib/components/Logo.svelte";
 	import Login from "$lib/components/Login.svelte";
 	import UserDropdown from "$lib/components/UserDropdown.svelte"
@@ -20,6 +20,7 @@
 	$: if (data.location) location.set(data.location);
 	$: if (data.bookingDays) bookingDays.set(data.bookingDays);
 	$: if (data.user != null) user.set(data.user);
+	$: if (data.user != null) wantsCharger.set(data.user.prefersCharger);
 
 	$: isLoggedIn = !!data?.user;
 	$: needsLocation = isLoggedIn && !data.user?.locationId;
