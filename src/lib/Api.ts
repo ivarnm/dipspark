@@ -91,6 +91,26 @@ export async function SetTheme(fetch: FetchFunction, request: ThemeRequest) {
   }
 }
 
+export async function SetLocation(fetch: FetchFunction, locationId: string): Promise<boolean> {
+  try {
+    const response = await fetch("/api/users/me/location", {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ locationId })
+    });
+    if (!response.ok) {
+      console.error('API Error:', response.statusText);
+    }
+    return response.ok;
+  }
+  catch (ex) {
+    console.error('Error:', (ex as Error)?.message);
+    return false;
+  }
+}
+
 export async function GetThemeStatistics(fetch: FetchFunction): Promise<ThemeStatistic[]> {
   try {
     const res = await fetch("/api/admin/statistics/themes");

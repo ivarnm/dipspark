@@ -1,6 +1,6 @@
 import type { User } from "$lib/model/models";
 import { getBookingDays } from '$lib/server/bookings';
-import { getLocation } from '$lib/server/locations';
+import { getLocation, getLocations } from '$lib/server/locations';
 
 import type { LayoutServerLoad } from "./$types"
  
@@ -10,13 +10,19 @@ export const load: LayoutServerLoad = async ({ locals }) => {
  
   let bookingDays = null;
   let location = null;
+  let locations = null;
   if (user) {
-    [bookingDays, location] = await Promise.all([getBookingDays(user), getLocation(user.locationId)]);
+    locations = [...(await getLocations()).values()].map(l => ({ id: l.id, name: l.name }));
+    // Users without a location only see the location picker, so skip loading bookings
+    if (user.locationId) {
+      [bookingDays, location] = await Promise.all([getBookingDays(user), getLocation(user.locationId)]);
+    }
   }
 
   return {
     user: user ?? null,
     bookingDays,
-    location
+    location,
+    locations
   }
 }

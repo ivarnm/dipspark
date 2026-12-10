@@ -31,7 +31,7 @@ export function invalidateLocations() {
 
 async function loadLocations(): Promise<Map<string, ParkingLocation>> {
   const [locations, spaceCounts, permanentCounts] = await Promise.all([
-    db.location.findMany(),
+    db.location.findMany({ orderBy: { name: 'asc' } }),
     db.parkingSpace.groupBy({ by: ['locationId'], where: { isActive: true }, _count: { _all: true } }),
     db.user.groupBy({ by: ['locationId'], where: { hasPermanentParkingSpot: true }, _count: { _all: true } }),
   ]);

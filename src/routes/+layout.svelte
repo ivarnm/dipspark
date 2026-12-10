@@ -10,16 +10,19 @@
 	import ShyGhost from "$lib/components/halloween/ShyGhost.svelte";
 	import Snow from "$lib/components/christmas/Snow.svelte";
 	import PlusIcon from "$lib/components/PlusIcon.svelte";
+	import LocationPicker from "$lib/components/LocationPicker.svelte";
 
 	import { page } from "$app/stores"
 
 	export let data;
 
-	if (data.location) location.set(data.location);
-	if (data.bookingDays) bookingDays.set(data.bookingDays);
+	// Reactive so the stores are refreshed when the data is reloaded, e.g. after changing location
+	$: if (data.location) location.set(data.location);
+	$: if (data.bookingDays) bookingDays.set(data.bookingDays);
+	$: if (data.user != null) user.set(data.user);
 
-	if (data.user != null) user.set(data.user);
 	$: isLoggedIn = !!data?.user;
+	$: needsLocation = isLoggedIn && !data.user?.locationId;
 
 	const anonymousPaths = ['/info'];
 	$: path = $page.url.pathname;
@@ -55,15 +58,20 @@
 		<div class="logo">
 			<Logo />
 		</div>
+		{#if isLoggedIn && data.location}
+			<p class="location-name">{data.location.name}</p>
+		{/if}
 	</header>
 	<main>
-		{#if isLoggedIn || isAnonymousPath}
+		{#if needsLocation && !isAnonymousPath}
+			<LocationPicker locations={data.locations ?? []} />
+		{:else if isLoggedIn || isAnonymousPath}
 			<slot />	
 		{:else}
 		 <Login/>
 		{/if}
 	</main>
-	{#if isLoggedIn && path === '/'}
+	{#if isLoggedIn && !needsLocation && path === '/'}
 		<PlusIcon />
 	{/if}
 	{#if !(path === '/info' || path === '/admin/statistics') && $theme === 'halloween'}
@@ -110,6 +118,13 @@
 		align-items: center;
 		justify-content: center;
 		pointer-events: all;
+	}
+
+	.location-name {
+		margin: 8px 0 0 0;
+		text-align: center;
+		color: var(--neutral-70);
+		font-size: 16px;
 	}
 
 	main {
