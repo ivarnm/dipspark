@@ -1,6 +1,16 @@
 export const MAX_BOOKING_DAYS_FORWARD = 5;
 export const MAX_CANCELLATION_DAYS_FORWARD = 9;
 
+export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+// Locations where bookings open one week at a time instead of MAX_BOOKING_DAYS_FORWARD:
+// the current week (Monday–Sunday) is open, and next week opens at the given weekday and hour, Norwegian time
+export const WEEKLY_BOOKING_RELEASE: Record<string, { weekday: Weekday; hour: number }> = {
+	bodo: { weekday: 'Sun', hour: 16 }
+};
+export const BOOKING_TIME_ZONE = 'Europe/Oslo';
+
 export const DATE_FORMAT = 'yyyy-MM-dd';
 export const DATE_OFFSET = 0;
 

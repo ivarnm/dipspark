@@ -22,6 +22,7 @@
 		display: flex;
 		align-items: center;
 		flex-direction: column;
+		gap: 16px;
 		margin: 10px 0;
 	}
 
@@ -33,6 +34,7 @@
 	}
 
 	p {
+		margin: 0;
 		color: var(--neutral-70);
 	}
 </style>

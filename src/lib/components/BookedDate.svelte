@@ -143,7 +143,6 @@
 
 <style>
   .container {
-    margin: 14px 0;
     width: 100%;
     pointer-events: all;
   }

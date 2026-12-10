@@ -1,3 +1,5 @@
+import type { Weekday } from "$lib/constants";
+
 export type User = {
   id: string;
   name: string;
@@ -39,6 +41,8 @@ export type ParkingLocation = {
   permanentSpots: number,
   // Active spaces; empty where spaces are hidden from users (Trondheim)
   spaces: ParkingSpace[],
+  // Set where next week's bookings open at a fixed time (Bodø); null for a rolling window
+  weeklyRelease: { weekday: Weekday, hour: number } | null,
 }
 
 export type BookingDay = {

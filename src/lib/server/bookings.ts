@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import db from '$lib/server/database';
 import { getLocation } from '$lib/server/locations';
+import { getBookingWindow, isInBookingWindow } from '$lib/server/bookingWindow';
 import BookingUtils from '$lib/helpers/BookingUtils';
-import { DATE_OFFSET, MAX_BOOKING_DAYS_FORWARD, MAX_CANCELLATION_DAYS_FORWARD } from '$lib/constants';
 import type { Booking, BookingDay, ParkingLocation, User } from '$lib/model/models';
 
 export type BookingInput = {
@@ -31,13 +31,9 @@ export const bookingSelect = {
 }
 
 export async function getBookingDays(user: User): Promise<BookingDay[]> {
-  const daysForward = user.hasPermanentParkingSpot ? MAX_CANCELLATION_DAYS_FORWARD : MAX_BOOKING_DAYS_FORWARD;
-  const startDate = setToMidnight(new Date());
-  startDate.setDate(startDate.getDate() + DATE_OFFSET);
-  const endDate = new Date(startDate);
-  endDate.setDate(endDate.getDate() + daysForward);
-
   const location = await getLocation(user.locationId);
+  const { startDate, endDate } = getBookingWindow(location.id, user.hasPermanentParkingSpot);
+
   const bookings = await db.booking.findMany({
     where: {
       locationId: location.id,
@@ -60,6 +56,9 @@ export async function canBook(request: BookingInput, user: User): Promise<Bookin
   if (request.isCancellationBooking !== user.hasPermanentParkingSpot) return 'forbidden';
 
   const location = await getLocation(user.locationId);
+  // The client only shows days in the window, but the API must not allow booking e.g. next week early
+  if (!isInBookingWindow(request.date, getBookingWindow(location.id, user.hasPermanentParkingSpot))) return 'forbidden';
+
   const existingBookings = await db.booking.findMany({
     where: {
       locationId: location.id,

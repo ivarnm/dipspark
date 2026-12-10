@@ -1,4 +1,5 @@
 import db from '$lib/server/database';
+import { WEEKLY_BOOKING_RELEASE } from '$lib/constants';
 import type { ParkingLocation } from '$lib/model/models';
 
 export const DEFAULT_LOCATION_ID = 'trondheim';
@@ -60,5 +61,6 @@ async function loadLocations(): Promise<Map<string, ParkingLocation>> {
     spaces: visibleSpaces
       .filter(s => s.locationId === location.id)
       .map(s => ({ label: s.label, hasCharger: s.hasCharger })),
+    weeklyRelease: WEEKLY_BOOKING_RELEASE[location.id] ?? null,
   }]));
 }
