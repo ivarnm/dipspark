@@ -13,3 +13,6 @@ export let location = writable<ParkingLocation>();
 export let wantsCharger = writable<boolean>(false);
 
 export let theme = writable<string>("system");
+
+// Star Wars easter egg: tilts the page into the opening crawl
+export let starWarsCrawl = writable<boolean>(false);

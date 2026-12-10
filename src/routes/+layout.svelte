@@ -1,14 +1,17 @@
 <script lang="ts">
+	import { tick } from "svelte";
+	import { slowScroll } from "$lib/actions/slowScroll";
 	import "../styles/fonts.css"
 	import "../styles/themes.scss"
 	import "../styles/global.scss"
-	import { bookingDays, location, theme, user, wantsCharger } from '$lib/stores/stores'
+	import { bookingDays, location, starWarsCrawl, theme, user, wantsCharger } from '$lib/stores/stores'
 	import Logo from "$lib/components/Logo.svelte";
 	import Login from "$lib/components/Login.svelte";
 	import UserDropdown from "$lib/components/UserDropdown.svelte"
 	import ThemeSelector from "$lib/components/ThemeSelector.svelte";
 	import ShyGhost from "$lib/components/halloween/ShyGhost.svelte";
 	import Snow from "$lib/components/christmas/Snow.svelte";
+	import BabyYoda from "$lib/components/starwars/BabyYoda.svelte";
 	import PlusIcon from "$lib/components/PlusIcon.svelte";
 	import LocationPicker from "$lib/components/LocationPicker.svelte";
 
@@ -30,13 +33,29 @@
 	$: title = isInfoPath(path) ? 'DIPS Park - Info' : 'DIPS Park';
 	$: isAnonymousPath = isInfoPath(path);
 	$: isLoginPage = !isLoggedIn && !isAnonymousPath;
+	$: if ($theme !== 'starwars') starWarsCrawl.set(false);
+
+	let crawlPlane: HTMLElement;
+	$: if ($starWarsCrawl && crawlPlane) {
+		crawlPlane.scrollTop = 0;
+		// So arrow keys / space scroll the crawl
+		tick().then(() => crawlPlane.focus({ preventScroll: true }));
+	}
+
+	function onKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape') starWarsCrawl.set(false);
+	}
 </script>
+
+<svelte:window on:keydown={onKeydown} />
 
 <svelte:head>
     <title>{title}</title>
 </svelte:head>
 <div>
-	
+	<div class="crawl-stage" class:crawl={$starWarsCrawl}>
+	<div class="crawl-plane" bind:this={crawlPlane} tabindex="-1" use:slowScroll={{ enabled: $starWarsCrawl, speed: 0.70 }}>
+	<div class="crawl-content">
 	<header>
 		<div class="navbar">
 			<div class="brand">
@@ -71,11 +90,24 @@
 		 <Login/>
 		{/if}
 	</main>
-	{#if isLoggedIn && !needsLocation && path === '/'}
-		<PlusIcon />
-	{/if}
-	{#if !(isInfoPath(path) || path === '/admin/statistics') && $theme === 'halloween'}
-		<ShyGhost />
+	<!-- Only positioned in crawl mode; otherwise its children position against the page as usual -->
+	<div class="crawl-tail">
+		{#if isLoggedIn && !needsLocation && path === '/'}
+			<PlusIcon />
+		{/if}
+		{#if !(isInfoPath(path) || path === '/admin/statistics')}
+			{#if $theme === 'halloween'}
+				<ShyGhost />
+			{:else if $theme === 'starwars'}
+				<BabyYoda />
+			{/if}
+		{/if}
+	</div>
+	</div>
+	</div>
+	</div>
+	{#if $starWarsCrawl}
+		<p class="crawl-intro">A long time ago in a galaxy far,<br />far away....</p>
 	{/if}
 	{#if  $theme === 'christmas' || $theme === 'winter'}
 		<Snow />
@@ -126,6 +158,107 @@
 		pointer-events: all;
 	}
 
+	/*
+	 * Star Wars crawl easter egg: the page content is laid on a fixed, tilted plane.
+	 * The plane itself is the scroll container, so scrolling moves the text along
+	 * the plane into the distance instead of moving the page.
+	 */
+	.crawl-plane:focus {
+		outline: none;
+	}
+
+	.crawl-stage.crawl {
+		position: fixed;
+		inset: 0;
+		z-index: 0;
+		overflow: hidden;
+		perspective: 400px;
+		perspective-origin: 50% 0%;
+		mask-image: linear-gradient(to bottom, transparent 0%, black 40%);
+		--neutral-70: #ffe81f;
+		--neutral-100: #ffe81f;
+
+		.crawl-plane {
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			height: 300vh;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			scrollbar-width: none;
+			transform-origin: 50% 100%;
+			transform: rotateX(32deg);
+			animation: crawl-in 2.5s ease-in-out 4s backwards;
+
+			&::-webkit-scrollbar {
+				display: none;
+			}
+		}
+
+		.crawl-content {
+			max-width: 600px;
+			margin: 0 auto;
+			/* Start with the text near the bottom of the screen, and allow it to scroll far into the distance */
+			padding: calc(300vh - 70vh) 0 120vh;
+			font-size: 1.15em;
+			font-weight: 700;
+
+			@media (min-width: 600px) {
+				text-align: justify;
+			}
+		}
+
+		/* Grogu and the + button ride along on the crawl below the content */
+		.crawl-tail {
+			position: relative;
+			/* Containing block for Grogu's fixed reappear position */
+			contain: layout;
+			height: 300px;
+		}
+
+		:global(h1), :global(h2), :global(h3), :global(h4), :global(a), :global(li) {
+			text-shadow: none;
+		}
+	}
+
+	@keyframes crawl-in {
+		from {
+			transform: rotateX(0);
+			opacity: 0;
+		}
+	}
+
+	.crawl-intro {
+		position: fixed;
+		inset: 0;
+		margin: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		color: #4bd5ee;
+		font-size: 28px;
+		line-height: 1.4;
+		z-index: 10;
+		pointer-events: none;
+		opacity: 0;
+		animation: crawl-intro 4s ease-in-out forwards;
+	}
+
+	@keyframes crawl-intro {
+		15%, 75% { opacity: 1; }
+		100% { opacity: 0; }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.crawl-stage.crawl .crawl-plane,
+		.crawl-intro {
+			animation-duration: 0.01s;
+			animation-delay: 0s;
+		}
+	}
+
 	main {
 		margin: 24px 30px 50px 30px;
 		position: relative;
@@ -137,7 +270,7 @@
 		margin-top: 50px;
 	}
 
-	:global(.halloween-theme), :global(.christmas-theme), :global(.winter-theme) {
+	:global(.halloween-theme), :global(.christmas-theme), :global(.winter-theme), :global(.starwars-theme) {
 		.background {
 			position: fixed;
 			top: 0;
@@ -187,4 +320,15 @@
 
 		}
   }
+
+	:global(.starwars-theme) {
+		.background {
+			background-image: url('/images/star_wars/background.png');
+			background-position: center;
+		}
+
+		.background-overlay {
+			display: none;
+		}
+	}
 </style>

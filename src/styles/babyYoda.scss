@@ -1,0 +1,50 @@
+// Baby Yoda (Grogu) in his hover pram. Shared scene/escape behaviour lives in shyCharacter.scss.
+// Needs to be in a .scss file to work around Svelte removing unused CSS classes.
+
+$blink-speed: 50ms;
+$waving-speed: 500ms;
+
+@keyframes grogu-waving {
+  0% { transform: translateY(0) rotate(0); }
+  20% { transform: translateY(-8px) rotate(-15deg); }
+  40% { transform: translateY(-8px) rotate(15deg); }
+  60% { transform: translateY(-8px) rotate(-15deg); }
+  80% { transform: translateY(-8px) rotate(10deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+
+.shy-baby-yoda {
+  --shy-shadow: rgba(79, 195, 255, 0.45);
+  --shy-star-a: #4fc3ff;
+  --shy-star-b: #ffe81f;
+  --shy-star-c: #8dc63f;
+
+  .grogu {
+    position: absolute;
+    left: -26px;
+    top: 30px;
+    width: 132px;
+    height: auto;
+    overflow: visible;
+  }
+
+  .shy-eye,
+  .shy-wave {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .shy-eye {
+    transition: transform $blink-speed ease;
+    &.blink {
+      transform: scaleY(0.1);
+    }
+  }
+
+  .shy-wave {
+    transform-origin: bottom center;
+    &.waving {
+      animation: grogu-waving $waving-speed ease-in-out;
+    }
+  }
+}

@@ -23,4 +23,11 @@
   :global(.halloween-theme) a {
     font-family: 'Creepster', cursive;
   }
+
+  :global(.starwars-theme) a {
+    color: var(--primary-70);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
 </style>
