@@ -1,9 +1,19 @@
 <script lang="ts">
 	import '../../../styles/babyYoda.scss';
 	import ShyCharacter from '$lib/components/shy/ShyCharacter.svelte';
+	import { starWarsCrawl } from '$lib/stores/stores';
+
+	const ESCAPES_FOR_CRAWL = 3;
+	let escapes = 0;
+
+	// Easter egg: scaring Grogu away three times toggles the opening crawl
+	function onRunAway() {
+		escapes++;
+		if (escapes % ESCAPES_FOR_CRAWL === 0) starWarsCrawl.update((on) => !on);
+	}
 </script>
 
-<ShyCharacter variant="shy-baby-yoda">
+<ShyCharacter variant="shy-baby-yoda" on:runaway={onRunAway}>
 	<svg class="grogu" viewBox="-6 -2 212 112" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 		<defs>
 			<!-- Thick black sticker outline around the whole character -->

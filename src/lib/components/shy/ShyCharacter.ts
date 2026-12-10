@@ -11,14 +11,17 @@ type Timer = ReturnType<typeof setTimeout>;
 export default class ShyCharacter {
   scene: HTMLElement;
   private readonly template: HTMLElement;
+  // Reappear in the same container, so it stays inside e.g. the Star Wars crawl
+  private readonly container: HTMLElement;
   private isEscaping = false;
   private destroyed = false;
   private activityInterval: ReturnType<typeof setInterval> | null = null;
   private timeouts = new Set<Timer>();
 
-  constructor(el: HTMLElement) {
+  constructor(el: HTMLElement, private readonly onRunAway?: () => void) {
     this.scene = el;
     this.template = el.cloneNode(true) as HTMLElement;
+    this.container = el.parentElement ?? document.body;
   }
 
   start() {
@@ -110,6 +113,7 @@ export default class ShyCharacter {
 
     this.stopActivity();
     this.isEscaping = true;
+    this.onRunAway?.();
     this.scene.classList.add('run-away', 'move-stars-in');
     this.scene.classList.remove('stars-out');
     this.later(() => {
@@ -128,7 +132,7 @@ export default class ShyCharacter {
     this.scene.style.top = `${((Math.random() * (window.innerHeight - 110)) / window.innerHeight) * 100}%`;
     this.scene.classList.add('descend');
     this.shadow?.classList.add('disappear');
-    document.body.append(this.scene);
+    this.container.append(this.scene);
     this.enter();
   }
 

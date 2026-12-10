@@ -1,17 +1,19 @@
 <script lang="ts">
 	// Credit to https://codepen.io/anthonysimone/pen/JmRKzz
-	import { onDestroy, onMount } from 'svelte';
+	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
 	import '../../../styles/shyCharacter.scss';
 	import ShyCharacter from '$lib/components/shy/ShyCharacter';
 
 	/** Extra class on the scene, used to scope character-specific styles (e.g. star colors). */
 	export let variant = '';
 
+	const dispatch = createEventDispatcher<{ runaway: void }>();
+
 	let sceneEl: HTMLElement;
 	let character: ShyCharacter | null = null;
 
 	onMount(() => {
-		character = new ShyCharacter(sceneEl);
+		character = new ShyCharacter(sceneEl, () => dispatch('runaway'));
 		character.start();
 	});
 
