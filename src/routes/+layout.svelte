@@ -2,7 +2,7 @@
 	import "../styles/fonts.css"
 	import "../styles/themes.scss"
 	import "../styles/global.scss"
-	import { bookingDays, theme, user, users } from '$lib/stores/stores'
+	import { bookingDays, location, theme, user, wantsCharger } from '$lib/stores/stores'
 	import Logo from "$lib/components/Logo.svelte";
 	import Login from "$lib/components/Login.svelte";
 	import UserDropdown from "$lib/components/UserDropdown.svelte"
@@ -10,21 +10,26 @@
 	import ShyGhost from "$lib/components/halloween/ShyGhost.svelte";
 	import Snow from "$lib/components/christmas/Snow.svelte";
 	import PlusIcon from "$lib/components/PlusIcon.svelte";
+	import LocationPicker from "$lib/components/LocationPicker.svelte";
 
 	import { page } from "$app/stores"
 
 	export let data;
 
-	if (data.users) users.set(data.users);
-	if (data.bookingDays) bookingDays.set(data.bookingDays);
+	// Reactive so the stores are refreshed when the data is reloaded, e.g. after changing location
+	$: if (data.location) location.set(data.location);
+	$: if (data.bookingDays) bookingDays.set(data.bookingDays);
+	$: if (data.user != null) user.set(data.user);
+	$: if (data.user != null) wantsCharger.set(data.user.prefersCharger);
 
-	if (data.user != null) user.set(data.user);
 	$: isLoggedIn = !!data?.user;
+	$: needsLocation = isLoggedIn && !data.user?.locationId;
 
-	const anonymousPaths = ['/info'];
+	const isInfoPath = (p: string) => p.startsWith('/info/');
 	$: path = $page.url.pathname;
-	$: title = path === '/info' ? 'DIPS Park - Info' : 'DIPS Park';
-	$: isAnonymousPath = anonymousPaths.includes(path);
+	$: title = isInfoPath(path) ? 'DIPS Park - Info' : 'DIPS Park';
+	$: isAnonymousPath = isInfoPath(path);
+	$: isLoginPage = !isLoggedIn && !isAnonymousPath;
 </script>
 
 <svelte:head>
@@ -34,12 +39,12 @@
 	
 	<header>
 		<div class="navbar">
-			<div class="links">
-				{#if path !== '/'}
-					<a href="/">Hjem</a>
+			<div class="brand">
+				{#if !isLoginPage}
+					<Logo />
 				{/if}
-				{#if path !== '/info'}
-					<a href="/info">Info</a>
+				{#if isLoggedIn && data.location}
+					<span class="location-name">{data.location.name}</span>
 				{/if}
 			</div>
 			<div class="color">
@@ -51,22 +56,25 @@
 				{/if}
 			</div>
 		</div>
-
-		<div class="logo">
-			<Logo />
-		</div>
+		{#if isLoginPage}
+			<div class="logo-large">
+				<Logo large />
+			</div>
+		{/if}
 	</header>
-	<main>
-		{#if isLoggedIn || isAnonymousPath}
+	<main class:login={isLoginPage}>
+		{#if needsLocation && !isAnonymousPath}
+			<LocationPicker locations={data.locations ?? []} />
+		{:else if isLoggedIn || isAnonymousPath}
 			<slot />	
 		{:else}
 		 <Login/>
 		{/if}
 	</main>
-	{#if isLoggedIn && path === '/'}
+	{#if isLoggedIn && !needsLocation && path === '/'}
 		<PlusIcon />
 	{/if}
-	{#if !(path === '/info' || path === '/admin/statistics') && $theme === 'halloween'}
+	{#if !(isInfoPath(path) || path === '/admin/statistics') && $theme === 'halloween'}
 		<ShyGhost />
 	{/if}
 	{#if  $theme === 'christmas' || $theme === 'winter'}
@@ -91,20 +99,26 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		margin: 20px 30px;
+		margin: 16px 30px 0 30px;
 		gap: 2px;
 		pointer-events: all;
 	}
 
-	.links {
+	.brand {
 		display: flex;
-		align-items: center;
-		justify-content: flex-start;
+		flex-direction: column;
+		justify-content: center;
 		flex: 1;
-		gap: 10px;
+		min-width: 0;
 	}
 
-	.logo {
+	.location-name {
+		margin-top: 2px;
+		color: var(--neutral-70);
+		font-size: 15px;
+	}
+
+	.logo-large {
 		margin-top: 42px;
 		display: flex;
 		align-items: center;
@@ -113,10 +127,14 @@
 	}
 
 	main {
-		margin: 50px 30px 50px 30px;
+		margin: 24px 30px 50px 30px;
 		position: relative;
 		z-index: 1;
 		pointer-events: none;
+	}
+
+	main.login {
+		margin-top: 50px;
 	}
 
 	:global(.halloween-theme), :global(.christmas-theme), :global(.winter-theme) {

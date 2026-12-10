@@ -26,9 +26,14 @@ model User {
   hasPermanentParkingSpot Boolean   @default(false)
   isAdmin                 Boolean   @default(false)
   selectedTheme           String?
+  locationId              String?
+  location                Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  prefersCharger          Boolean   @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([locationId])
 }
 
 model Account {
@@ -71,9 +76,44 @@ model VerificationToken {
 }
 
 model Booking {
-  id                    String   @id @default(cuid())
+  id                    String        @id @default(cuid())
   date                  DateTime
   userId                String
-  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  isCancellationBooking Boolean  @default(false)
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isCancellationBooking Boolean       @default(false)
+  locationId            String        @default("trondheim")
+  location              Location      @relation(fields: [locationId], references: [id])
+  // Set when the location assigns specific spaces (Bodø); null in Trondheim
+  parkingSpaceId        String?
+  parkingSpace          ParkingSpace? @relation(fields: [parkingSpaceId], references: [id], onDelete: Restrict)
+
+  @@unique([parkingSpaceId, date])
+  @@index([locationId, date])
+  @@index([userId])
+}
+
+model Location {
+  id            String         @id // "trondheim", "bodo"
+  name          String
+  // true: users are assigned a specific parking space when booking
+  assignsSpaces Boolean        @default(false)
+  mapUrl        String?
+  parkingSpaces ParkingSpace[]
+  users         User[]
+  bookings      Booking[]
+}
+
+model ParkingSpace {
+  id         String    @id @default(cuid())
+  locationId String
+  location   Location  @relation(fields: [locationId], references: [id])
+  // Matches the element id in the location's SVG map, e.g. "P03"
+  label      String
+  hasCharger Boolean   @default(false)
+  // false: the space exists in the garage but is not available to us
+  isActive   Boolean   @default(true)
+  sortOrder  Int       @default(0)
+  bookings   Booking[]
+
+  @@unique([locationId, label])
 }

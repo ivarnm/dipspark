@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { TOTAL_PARKING_SPOTS } from '$lib/constants';
 	import type { ParkingSpotStatistic } from '$lib/model/models';
 
 	export let parkingSpotUtilization: ParkingSpotStatistic[];
+	export let totalSpots: number;
 
 	const now = new Date();
 
@@ -26,7 +26,7 @@
 	const currentMonthUtilization = calculateAverageSpotsUsed(currentMontParkings);
 
   const formatUtilization = (utilization: number): string => {
-    return `${utilization.toFixed(1)} (${((utilization / TOTAL_PARKING_SPOTS) * 100).toFixed(1)}%)`;
+    return `${utilization.toFixed(1)} (${((utilization / totalSpots) * 100).toFixed(1)}%)`;
   };
 </script>
 
@@ -38,8 +38,8 @@
   </div>
   <div>
     <h2>Fullbookede hverdager:</h2>
-    <p>Denne måneden: {currentMontParkings.filter(p => p.spotsUsed == TOTAL_PARKING_SPOTS).length}/{currentMontParkings.length}</p>
-    <p>Totalt: {parkingSpotUtilization.filter(p => p.spotsUsed == TOTAL_PARKING_SPOTS).length}/{parkingSpotUtilization.length}</p>
+    <p>Denne måneden: {currentMontParkings.filter(p => p.spotsUsed == totalSpots).length}/{currentMontParkings.length}</p>
+    <p>Totalt: {parkingSpotUtilization.filter(p => p.spotsUsed == totalSpots).length}/{parkingSpotUtilization.length}</p>
   </div>
 </section>
 

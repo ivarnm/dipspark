@@ -1,9 +1,7 @@
 import { SvelteKitAuth } from "@auth/sveltekit"
 import { PrismaAdapter } from "@auth/prisma-adapter"
-import { PrismaClient } from "@prisma/client"
 import Slack from "@auth/sveltekit/providers/slack"
- 
-const prisma = new PrismaClient()
+import prisma from "$lib/server/database"
  
 export const { handle, signIn, signOut } = SvelteKitAuth({
   adapter: PrismaAdapter(prisma),

@@ -1,31 +1,11 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import db from '$lib/server/database';
-import { DATE_OFFSET, MAX_BOOKING_DAYS_FORWARD, MAX_CANCELLATION_DAYS_FORWARD, TOTAL_PARKING_SPOTS } from '$lib/constants';
-import BookingUtils from '$lib/helpers/BookingUtils';
-import type { Booking, BookingDay, BookingRequest, User } from '$lib/model/models';
+import type { BookingRequest, User } from '$lib/model/models';
+import { canBook, createBooking, getBookingDays, setToMidnight, type BookingInput } from '$lib/server/bookings';
 
 export const GET: RequestHandler = async ({ locals }) => {
-  var auth = await locals.auth();
-
-  const daysForward = (auth!.user as unknown as User)?.hasPermanentParkingSpot ? MAX_CANCELLATION_DAYS_FORWARD : MAX_BOOKING_DAYS_FORWARD;
-  const startDate = setToMidnight(new Date());
-  startDate.setDate(startDate.getDate() + DATE_OFFSET);
-  const endDate = setToMidnight(new Date());
-  endDate.setDate(startDate.getDate() + daysForward);
-  
-  const bookings = await db.booking.findMany({
-    where: {
-      date: {
-        gte: startDate,
-        lte: endDate
-      }
-    },
-    select: bookingSelect
-	});
-  
-  const bookingDays = groupBookingsByDate(bookings as Booking[], startDate, endDate);
-	return json(bookingDays);
+  const user = (await locals.auth())!.user as unknown as User;
+  return json(await getBookingDays(user));
 }
 
 export const POST: RequestHandler = async ({ locals, request }) => {
@@ -33,58 +13,23 @@ export const POST: RequestHandler = async ({ locals, request }) => {
   if (!bookingRequest) {
     return json({ error: 'Invalid booking request' }, { status: 400 });
   }
-  if (!(await canBook(bookingRequest, locals))) {
+  const user = (await locals.auth())?.user as unknown as User | undefined;
+  const check = user ? await canBook(bookingRequest, user) : 'forbidden';
+  if (check === 'full') {
+    return json({ error: 'No parking spaces left' }, { status: 409 });
+  }
+  if (!user || check !== 'ok') {
     return json({ error: 'User is not allowed to book the parking spot' }, { status: 403 });
   }
-  
-  var created = await db.booking.create({
-    data: bookingRequest,
-    select: bookingSelect
-  });
 
+  const created = await createBooking(bookingRequest, user);
+  if (!created) {
+    return json({ error: 'No parking spaces left' }, { status: 409 });
+  }
   return json(created, { status: 201 });
 }
 
-const bookingSelect = {
-  id: true,
-  date: true,
-  isCancellationBooking: true,
-  user: {
-    select: {
-      id: true,
-      name: true,
-    }
-  }
-}
-
-function setToMidnight(date: Date): Date {
-  date.setUTCHours(0, 0, 0, 0);
-  return date;
-}
-
-function formatDate(date: Date): string {
-  return date.toISOString().split('T')[0];
-}
-
-function groupBookingsByDate(bookings: Booking[], startDate: Date, endDate: Date): BookingDay[] {
-  const bookingDays: { [key: string]: BookingDay } = {};
-  for (let date = new Date(startDate); date <= endDate; date.setDate(date.getDate() + 1)) {
-    const dateString = formatDate(date);
-    bookingDays[dateString] = {
-      date: dateString,
-      bookings: [],
-    };
-  }
-
-  bookings.forEach(booking => {
-    const dateString = formatDate(booking.date);
-    bookingDays[dateString].bookings.push(booking);
-  });
-
-  return Object.values(bookingDays);
-}
-
-async function parseBookingRequest(request: Request): Promise<BookingRequest | null> {
+async function parseBookingRequest(request: Request): Promise<BookingInput | null> {
   const bookingRequest = await request.json() as BookingRequest;
   if (!bookingRequest.date || 
     !bookingRequest.userId || 
@@ -93,27 +38,10 @@ async function parseBookingRequest(request: Request): Promise<BookingRequest | n
   ) {
     return null;
   }
-  bookingRequest.date = setToMidnight(new Date(bookingRequest.date));
-  return bookingRequest;
-}
-
-async function canBook(bookingRequest: BookingRequest, locals: App.Locals): Promise<boolean> {
-  const [existingBookings, users, requestingUser] = await Promise.all([
-    db.booking.findMany({
-      where: {
-        date: bookingRequest.date,
-      },
-      select: bookingSelect
-    }),
-    db.user.findMany(),
-    locals.auth().then(session => session?.user as User)
-  ]);
-  
-  const parkingSpotsLeft = BookingUtils.parkingSpotsLeft(existingBookings as Booking[], users as User[]);
-  
-  if (!requestingUser) return false;
-  if (parkingSpotsLeft <= 0 && !requestingUser.hasPermanentParkingSpot) return false;
-  if (existingBookings.find(b => b.user.id === bookingRequest.userId)) return false;
-  if (requestingUser?.id !== bookingRequest.userId) return false;
-  return true;
+  return {
+    date: setToMidnight(new Date(bookingRequest.date)),
+    isCancellationBooking: bookingRequest.isCancellationBooking,
+    userId: bookingRequest.userId,
+    wantsCharger: typeof bookingRequest.wantsCharger === 'boolean' ? bookingRequest.wantsCharger : undefined,
+  };
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { SignIn } from "@auth/sveltekit/components"
+  import { INFO_PAGES } from "$lib/constants"
 </script>
 
 <div class="container">
@@ -26,6 +27,11 @@
       <span>Logg inn med Slack</span>
     </div>
   </SignIn>
+  <nav class="info-links" aria-label="Informasjon">
+    {#each INFO_PAGES as info}
+      <a href={info.href}>Info {info.label}</a>
+    {/each}
+  </nav>
 </div>
 
 <style>
@@ -59,5 +65,18 @@
 
   p {
     color: var(--neutral-70);
+  }
+
+  .info-links {
+    display: flex;
+    gap: 24px;
+    margin-top: 24px;
+    pointer-events: auto;
+  }
+
+  .info-links a {
+    color: var(--neutral-70);
+    font-size: 18px;
+    padding: 10px 4px;
   }
 </style>
