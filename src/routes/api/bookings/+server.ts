@@ -14,11 +14,18 @@ export const POST: RequestHandler = async ({ locals, request }) => {
     return json({ error: 'Invalid booking request' }, { status: 400 });
   }
   const user = (await locals.auth())?.user as unknown as User | undefined;
-  if (!user || !(await canBook(bookingRequest, user))) {
+  const check = user ? await canBook(bookingRequest, user) : 'forbidden';
+  if (check === 'full') {
+    return json({ error: 'No parking spaces left' }, { status: 409 });
+  }
+  if (!user || check !== 'ok') {
     return json({ error: 'User is not allowed to book the parking spot' }, { status: 403 });
   }
 
   const created = await createBooking(bookingRequest, user);
+  if (!created) {
+    return json({ error: 'No parking spaces left' }, { status: 409 });
+  }
   return json(created, { status: 201 });
 }
 
@@ -35,5 +42,6 @@ async function parseBookingRequest(request: Request): Promise<BookingInput | nul
     date: setToMidnight(new Date(bookingRequest.date)),
     isCancellationBooking: bookingRequest.isCancellationBooking,
     userId: bookingRequest.userId,
+    wantsCharger: typeof bookingRequest.wantsCharger === 'boolean' ? bookingRequest.wantsCharger : undefined,
   };
 }

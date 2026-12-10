@@ -32,10 +32,13 @@ export function invalidateLocations() {
 async function loadLocations(): Promise<Map<string, ParkingLocation>> {
   const [locations, spaceCounts, permanentCounts] = await Promise.all([
     db.location.findMany({ orderBy: { name: 'asc' } }),
-    db.parkingSpace.groupBy({ by: ['locationId'], where: { isActive: true }, _count: { _all: true } }),
+    db.parkingSpace.groupBy({ by: ['locationId', 'hasCharger'], where: { isActive: true }, _count: { _all: true } }),
     db.user.groupBy({ by: ['locationId'], where: { hasPermanentParkingSpot: true }, _count: { _all: true } }),
   ]);
 
+  const spots = (locationId: string, onlyChargers: boolean) => spaceCounts
+    .filter(c => c.locationId === locationId && (!onlyChargers || c.hasCharger))
+    .reduce((sum, c) => sum + c._count._all, 0);
   const permanentSpots = (locationId: string) => permanentCounts
     .filter(c => (c.locationId ?? DEFAULT_LOCATION_ID) === locationId)
     .reduce((sum, c) => sum + c._count._all, 0);
@@ -45,7 +48,8 @@ async function loadLocations(): Promise<Map<string, ParkingLocation>> {
     name: location.name,
     assignsSpaces: location.assignsSpaces,
     mapUrl: location.mapUrl,
-    totalSpots: spaceCounts.find(c => c.locationId === location.id)?._count._all ?? 0,
+    totalSpots: spots(location.id, false),
+    chargerSpots: spots(location.id, true),
     permanentSpots: permanentSpots(location.id),
   }]));
 }

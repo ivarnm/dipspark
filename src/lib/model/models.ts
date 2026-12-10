@@ -18,7 +18,14 @@ export type Booking = {
   user: {
     id: string,
     name: string,
-  }
+  },
+  // Only set where the location assigns specific spaces (Bodø)
+  parkingSpace: ParkingSpace | null,
+}
+
+export type ParkingSpace = {
+  label: string,
+  hasCharger: boolean,
 }
 
 // Named ParkingLocation to avoid clashing with the DOM Location type
@@ -28,6 +35,7 @@ export type ParkingLocation = {
   assignsSpaces: boolean,
   mapUrl: string | null,
   totalSpots: number,
+  chargerSpots: number,
   permanentSpots: number,
 }
 
@@ -40,6 +48,7 @@ export type BookingRequest = {
   date: Date | string,
   isCancellationBooking: boolean,
   userId: string,
+  wantsCharger?: boolean,
 }
 
 export type ThemeRequest = {
