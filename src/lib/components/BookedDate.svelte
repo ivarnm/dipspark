@@ -9,6 +9,7 @@
   import ExpandableButton from "$lib/components/ExpandableButton.svelte";
   import ParkingMap from '$lib/components/ParkingMap.svelte';
 	import type { BookingDay } from '$lib/model/models';
+	import { CHARGERS_ENABLED } from '$lib/constants';
 
   export let bookingDay: BookingDay;
   export let style;
@@ -45,7 +46,7 @@
       userId: $user.id,
       date: bookingDay.date,
       isCancellationBooking: $user.hasPermanentParkingSpot,
-      ...(assignsSpaces ? { wantsCharger: $wantsCharger } : {}),
+      ...(CHARGERS_ENABLED && assignsSpaces ? { wantsCharger: $wantsCharger } : {}),
     });
     if (result && result !== 'full') {
       bookingDay.bookings.push(result);
@@ -80,10 +81,10 @@
     <div slot="button" class="booked-date">
       <p class="date">{formattedDate ? formattedDate : "Ugyldig dato"}</p>
       {#if mySpace}
-        <p class="free-spots" aria-label="Din plass: {mySpace.label}{mySpace.hasCharger ? ', med lader' : ''}">
-          {mySpace.label}{#if mySpace.hasCharger}<span class="bolt" aria-hidden="true">⚡</span>{/if}
+        <p class="free-spots" aria-label="Din plass: {mySpace.label}{CHARGERS_ENABLED && mySpace.hasCharger ? ', med lader' : ''}">
+          {mySpace.label}{#if CHARGERS_ENABLED && mySpace.hasCharger}<span class="bolt" aria-hidden="true">⚡</span>{/if}
         </p>
-      {:else if assignsSpaces}
+      {:else if CHARGERS_ENABLED && assignsSpaces}
         <p class="free-spots stacked" aria-label="{spotsLeft()} ledige, {chargersLeft} med lader">
           <span>{spotsLeft()}</span>
           <span class="chargers" aria-hidden="true">⚡{chargersLeft}</span>

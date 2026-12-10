@@ -6,7 +6,7 @@
 	import BookedDate from '$lib/components/BookedDate.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import type { BookingDay } from '$lib/model/models';
-	import type { Weekday } from '$lib/constants';
+	import { CHARGERS_ENABLED, type Weekday } from '$lib/constants';
 
   const WEEKDAY_NAMES: Record<Weekday, string> = {
     Mon: 'mandag', Tue: 'tirsdag', Wed: 'onsdag', Thu: 'torsdag', Fri: 'fredag', Sat: 'lørdag', Sun: 'søndag',
@@ -52,7 +52,7 @@
       userId: $user.id,
       date: day.date,
       isCancellationBooking: false,
-      ...($location.assignsSpaces ? { wantsCharger: $wantsCharger } : {}),
+      ...(CHARGERS_ENABLED && $location.assignsSpaces ? { wantsCharger: $wantsCharger } : {}),
     })));
     $bookingDays = await GetBookingDays(fetch);
 
@@ -71,7 +71,7 @@
 <div class="container">
 	<h2>Book parkering</h2>
 
-  {#if $location.assignsSpaces}
+  {#if CHARGERS_ENABLED && $location.assignsSpaces}
     <label class="checkbox-label charger">
       <input type="checkbox" bind:checked={$wantsCharger} aria-describedby="charger-hint" />
       <span>Jeg trenger lader</span>

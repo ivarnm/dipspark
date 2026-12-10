@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import db from '$lib/server/database';
+import { CHARGERS_ENABLED } from '$lib/constants';
 import { getLocation } from '$lib/server/locations';
 import { getBookingWindow, isInBookingWindow } from '$lib/server/bookingWindow';
 import BookingUtils from '$lib/helpers/BookingUtils';
@@ -104,6 +106,8 @@ type CreatedBookingRow = {
 }
 
 async function createBookingWithSpace(request: BookingInput, user: User, location: ParkingLocation): Promise<Booking | null> {
+  if (!CHARGERS_ENABLED) return assignSpace(request, location.id, null);
+
   const wantsCharger = request.wantsCharger ?? user.prefersCharger;
   // Remember the choice for next time; runs alongside the insert since it doesn't affect it
   const savePreference = wantsCharger !== user.prefersCharger
@@ -114,7 +118,7 @@ async function createBookingWithSpace(request: BookingInput, user: User, locatio
   return booking;
 }
 
-async function assignSpace(request: BookingInput, locationId: string, wantsCharger: boolean): Promise<Booking | null> {
+async function assignSpace(request: BookingInput, locationId: string, wantsCharger: boolean | null): Promise<Booking | null> {
   // Another request can take the chosen space at the same moment (ON CONFLICT), so retry once
   for (let attempt = 0; attempt < 2; attempt++) {
     const row = await insertWithFreeSpace(request, locationId, wantsCharger);
@@ -131,10 +135,11 @@ async function assignSpace(request: BookingInput, locationId: string, wantsCharg
   return null;
 }
 
-// Picks a free active space (preferring the requested charger option) and inserts the booking in one round trip.
+// Picks a free active space (preferring the requested charger option, if any) and inserts the booking in one round trip.
 // The date is cast to timestamp(3) so it is compared and stored as UTC, like Prisma does.
-async function insertWithFreeSpace(request: BookingInput, locationId: string, wantsCharger: boolean): Promise<CreatedBookingRow | null> {
+async function insertWithFreeSpace(request: BookingInput, locationId: string, wantsCharger: boolean | null): Promise<CreatedBookingRow | null> {
   const date = request.date.toISOString();
+  const chargerOrder = wantsCharger === null ? Prisma.empty : Prisma.sql`(ps."hasCharger" = ${wantsCharger}) DESC,`;
   const rows = await db.$queryRaw<CreatedBookingRow[]>`
     WITH created AS (
       INSERT INTO "Booking" ("id", "date", "userId", "isCancellationBooking", "locationId", "parkingSpaceId")
@@ -146,7 +151,7 @@ async function insertWithFreeSpace(request: BookingInput, locationId: string, wa
           SELECT 1 FROM "Booking" b
           WHERE b."parkingSpaceId" = ps."id" AND b."date" = CAST(${date} AS timestamp(3))
         )
-      ORDER BY (ps."hasCharger" = ${wantsCharger}) DESC, ps."sortOrder", ps."label"
+      ORDER BY ${chargerOrder} ps."sortOrder", ps."label"
       LIMIT 1
       ON CONFLICT DO NOTHING
       RETURNING "id", "date", "isCancellationBooking", "userId", "parkingSpaceId"

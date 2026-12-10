@@ -11,6 +11,10 @@ export const WEEKLY_BOOKING_RELEASE: Record<string, { weekday: Weekday; hour: nu
 };
 export const BOOKING_TIME_ZONE = 'Europe/Oslo';
 
+// Charger spaces are hidden until we know whether any exist. Data model and ParkingSpace.hasCharger are kept;
+// set to true to bring back the charger choice, charger counts/icons and charger-aware space assignment.
+export const CHARGERS_ENABLED = false;
+
 export const DATE_FORMAT = 'yyyy-MM-dd';
 export const DATE_OFFSET = 0;
 

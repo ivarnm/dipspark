@@ -47,6 +47,7 @@
 <script lang="ts">
   import { afterUpdate, onMount } from 'svelte';
   import type { ParkingSpace } from '$lib/model/models';
+  import { CHARGERS_ENABLED } from '$lib/constants';
 
   export let mapUrl: string;
   // Active spaces at the location; all other spaces in the garage are shown as unavailable
@@ -90,7 +91,7 @@
     svg.querySelectorAll<SVGGElement>('g.spot').forEach(spot => {
       const space = active.get(spot.id);
       spot.classList.toggle('active', !!space);
-      spot.classList.toggle('charger', !!space?.hasCharger);
+      spot.classList.toggle('charger', CHARGERS_ENABLED && !!space?.hasCharger);
       spot.classList.toggle('taken', !!space && taken.has(spot.id) && spot.id !== myLabel);
       spot.classList.toggle('mine', !!space && spot.id === myLabel);
     });
@@ -248,7 +249,7 @@
         <li><span class="swatch free"></span>Ledig</li>
         <li><span class="swatch taken"></span>Opptatt</li>
         <li><span class="swatch unavailable"></span>Ikke DIPS</li>
-        <li><span class="bolt" aria-hidden="true">⚡</span>Lader</li>
+        {#if CHARGERS_ENABLED}<li><span class="bolt" aria-hidden="true">⚡</span>Lader</li>{/if}
       </ul>
       <button class="toggle" on:click={resetView}>Tilpass</button>
     </div>
