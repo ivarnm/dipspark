@@ -54,7 +54,7 @@
 </svelte:head>
 <div>
 	<div class="crawl-stage" class:crawl={$starWarsCrawl}>
-	<div class="crawl-plane" bind:this={crawlPlane} tabindex="-1" use:slowScroll={{ enabled: $starWarsCrawl, speed: 0.35 }}>
+	<div class="crawl-plane" bind:this={crawlPlane} tabindex="-1" use:slowScroll={{ enabled: $starWarsCrawl, speed: 0.65 }}>
 	<div class="crawl-content">
 	<header>
 		<div class="navbar">
