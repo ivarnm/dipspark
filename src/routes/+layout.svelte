@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from "svelte";
+	import { slowScroll } from "$lib/actions/slowScroll";
 	import "../styles/fonts.css"
 	import "../styles/themes.scss"
 	import "../styles/global.scss"
@@ -53,7 +54,7 @@
 </svelte:head>
 <div>
 	<div class="crawl-stage" class:crawl={$starWarsCrawl}>
-	<div class="crawl-plane" bind:this={crawlPlane} tabindex="-1">
+	<div class="crawl-plane" bind:this={crawlPlane} tabindex="-1" use:slowScroll={{ enabled: $starWarsCrawl, speed: 0.35 }}>
 	<div class="crawl-content">
 	<header>
 		<div class="navbar">
