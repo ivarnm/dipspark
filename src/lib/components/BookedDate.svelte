@@ -18,7 +18,6 @@
 
   let isProcessing = false;
   let isFull = false;
-  let showMap = false;
   let showAllNames = false;
 
   const dispatch = createEventDispatcher();
@@ -72,7 +71,6 @@
     bookingDay.bookings = bookingDay.bookings.filter(booking => booking.id != bookingToDelete.id);
     const bookingIndex = $bookingDays.findIndex(bd => bd.date == bookingDay.date);
     $bookingDays[bookingIndex] = bookingDay;
-    showMap = false;
     isProcessing = false;
   }
 
@@ -102,11 +100,6 @@
               {haveBooked.isCancellationBooking ? 'Fjern kansellering' : 'Fjern reservasjon'}
             </Button>
           </div>
-          {#if mySpace && $location.mapUrl}
-            <button class="link" on:click={() => (showMap = !showMap)} aria-expanded={showMap}>
-              {showMap ? 'Skjul kart' : 'Vis på kart'}
-            </button>
-          {/if}
         </div>
       {:else if spotsLeft() > 0}
         <div class="actions">
@@ -122,7 +115,7 @@
         <p class="notice" role="alert">Det ble fullt før bookingen din gikk gjennom.</p>
       {/if}
 
-      {#if showMap && mySpace && $location.mapUrl}
+      {#if mySpace && $location.mapUrl}
         <ParkingMap
           mapUrl={$location.mapUrl}
           spaces={$location.spaces}
@@ -201,11 +194,10 @@
     justify-content: flex-end;
     flex-wrap: wrap;
     gap: 10px;
-    margin: 0 0 12px 0;
+    margin: 0 0 16px 0;
   }
 
   .book-button {
-    height: 37px;
     min-width: 130px;
   }
 

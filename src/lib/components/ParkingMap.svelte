@@ -1,17 +1,46 @@
 <script lang="ts" context="module">
-  // Fetched on first use and shared between all map instances; the browser caches the file too
-  const maps = new Map<string, Promise<string>>();
+  // Fetched and sanitized on first use and shared between all map instances; the browser caches the file too
+  const maps = new Map<string, Promise<SVGSVGElement>>();
 
-  function loadMap(url: string): Promise<string> {
+  function loadMap(url: string): Promise<SVGSVGElement> {
     if (!maps.has(url)) {
-      const request = fetch(url).then(response => {
-        if (!response.ok) throw new Error(`Could not load map ${url}`);
-        return response.text();
-      });
+      const request = fetchMap(url);
       request.catch(() => maps.delete(url));
       maps.set(url, request);
     }
     return maps.get(url)!;
+  }
+
+  async function fetchMap(url: string): Promise<SVGSVGElement> {
+    // mapUrl comes from the database; only maps served by this app are allowed
+    if (new URL(url, window.location.origin).origin !== window.location.origin) {
+      throw new Error(`Map must be on the same origin: ${url}`);
+    }
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Could not load map ${url}`);
+    return sanitizeSvg(await response.text());
+  }
+
+  const UNSAFE_ELEMENTS = 'script, foreignObject, iframe, object, embed, use, image, a, animate, set';
+
+  // Parses the SVG and removes anything that can run code or load external content,
+  // so it can be inserted into the page without XSS risk (instead of {@html})
+  function sanitizeSvg(text: string): SVGSVGElement {
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    const svg = doc.documentElement;
+    if (svg.nodeName !== 'svg' || doc.querySelector('parsererror')) {
+      throw new Error('Map is not a valid SVG');
+    }
+    svg.querySelectorAll(UNSAFE_ELEMENTS).forEach(element => element.remove());
+    for (const element of [svg, ...svg.querySelectorAll('*')]) {
+      for (const { name } of [...element.attributes]) {
+        const lower = name.toLowerCase();
+        if (lower.startsWith('on') || lower === 'href' || lower === 'xlink:href') {
+          element.removeAttribute(name);
+        }
+      }
+    }
+    return document.importNode(svg, true) as unknown as SVGSVGElement;
   }
 </script>
 
@@ -25,26 +54,36 @@
   export let takenLabels: string[] = [];
   export let myLabel: string | null = null;
 
-  // Area shown around your space, in map units. Spaces are ~42x96, so labels stay readable on a ~330px wide phone.
-  const CROP_WIDTH = 360;
-  const CROP_HEIGHT = 300;
+  const MIN_SCALE = 1;
+  const MAX_SCALE = 5;
+  // Starts a bit zoomed in around your space, so it is easy to spot on a phone
+  const DEFAULT_SCALE = 1.6;
+  const BUTTON_ZOOM_STEP = 1.5;
+
+  type ViewBox = { x: number, y: number, w: number, h: number };
 
   let container: HTMLDivElement;
-  let markup = '';
+  let svg: SVGSVGElement | null = null;
+  let template: SVGSVGElement | null = null;
   let failed = false;
-  let showWholeGarage = !myLabel;
+  let full: ViewBox | null = null;
+  let view: ViewBox | null = null;
+  let scale = 1;
+  let centeredOn: string | null | undefined = undefined;
 
   onMount(async () => {
     try {
-      markup = await loadMap(mapUrl);
-    } catch {
+      template = await loadMap(mapUrl);
+    } catch (error) {
+      console.error(error);
       failed = true;
     }
   });
 
   afterUpdate(() => {
-    const svg = container?.querySelector('svg');
-    if (!svg) return;
+    if (!container || !template) return;
+    // Each map instance gets its own copy, since spaces are styled per booking day
+    svg ??= container.appendChild(template.cloneNode(true) as SVGSVGElement);
 
     const active = new Map(spaces.map(s => [s.label, s]));
     const taken = new Set(takenLabels);
@@ -55,34 +94,152 @@
       spot.classList.toggle('taken', !!space && taken.has(spot.id) && spot.id !== myLabel);
       spot.classList.toggle('mine', !!space && spot.id === myLabel);
     });
-
-    svg.dataset.fullViewBox ??= svg.getAttribute('viewBox') ?? '';
-    svg.setAttribute('viewBox', showWholeGarage ? svg.dataset.fullViewBox : cropAround(svg, myLabel));
     svg.setAttribute('aria-label', myLabel ? `Parkeringskart. Din plass er ${myLabel}.` : 'Parkeringskart');
+
+    if (!full) {
+      const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '').split(/\s+/).map(Number);
+      full = { x, y, w, h };
+    }
+    if (centeredOn !== myLabel) {
+      centeredOn = myLabel;
+      resetView();
+    }
   });
 
-  function cropAround(svg: SVGSVGElement, label: string | null): string {
-    const full = svg.dataset.fullViewBox!;
-    const rect = label ? svg.querySelector(`g.spot[id="${CSS.escape(label)}"] rect`) : null;
-    if (!rect) return full;
+  function resetView() {
+    if (!full) return;
+    const center = myLabel ? spaceCenter(myLabel) : null;
+    if (center) {
+      zoomTo(DEFAULT_SCALE, center.x, center.y);
+    } else {
+      zoomTo(1, full.x + full.w / 2, full.y + full.h / 2);
+    }
+  }
 
-    const [fx, fy, fw, fh] = full.split(/\s+/).map(Number);
-    const cx = Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2;
-    const cy = Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2;
-    const x = Math.min(Math.max(cx - CROP_WIDTH / 2, fx), fx + fw - CROP_WIDTH);
-    const y = Math.min(Math.max(cy - CROP_HEIGHT / 2, fy), fy + fh - CROP_HEIGHT);
-    return `${x} ${y} ${CROP_WIDTH} ${CROP_HEIGHT}`;
+  function spaceCenter(label: string) {
+    const rect = svg?.querySelector(`g.spot[id="${CSS.escape(label)}"] rect`);
+    if (!rect) return null;
+    return {
+      x: Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2,
+      y: Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2,
+    };
+  }
+
+  const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+  // Shows the map at the given zoom level with (cx, cy) in the middle, kept inside the garage
+  function zoomTo(newScale: number, cx: number, cy: number) {
+    if (!full || !svg) return;
+    scale = clamp(newScale, MIN_SCALE, MAX_SCALE);
+    const w = full.w / scale;
+    const h = full.h / scale;
+    view = {
+      x: clamp(cx - w / 2, full.x, full.x + full.w - w),
+      y: clamp(cy - h / 2, full.y, full.y + full.h - h),
+      w,
+      h,
+    };
+    svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+  }
+
+  // Map coordinates of a point on screen
+  function toMap(clientX: number, clientY: number) {
+    const box = container.getBoundingClientRect();
+    return {
+      x: view!.x + ((clientX - box.left) / box.width) * view!.w,
+      y: view!.y + ((clientY - box.top) / box.height) * view!.h,
+    };
+  }
+
+  // Zooms so that the map point under (clientX, clientY) stays under it
+  function zoomAround(newScale: number, clientX: number, clientY: number, anchor = toMap(clientX, clientY)) {
+    if (!full || !view) return;
+    const box = container.getBoundingClientRect();
+    const s = clamp(newScale, MIN_SCALE, MAX_SCALE);
+    const w = full.w / s;
+    const h = full.h / s;
+    const left = anchor.x - ((clientX - box.left) / box.width) * w;
+    const top = anchor.y - ((clientY - box.top) / box.height) * h;
+    zoomTo(s, left + w / 2, top + h / 2);
+  }
+
+  function zoomButton(factor: number) {
+    if (!view) return;
+    zoomTo(scale * factor, view.x + view.w / 2, view.y + view.h / 2);
+  }
+
+  // Pointer handling: one pointer drags the map (touch only sideways, so the page can still scroll),
+  // two pointers pinch to zoom and move
+  const pointers = new Map<number, { x: number, y: number }>();
+  let pinch: { distance: number, scale: number, anchor: { x: number, y: number } } | null = null;
+
+  function pinchState() {
+    const [a, b] = [...pointers.values()];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    return { mid, distance: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    if (!view) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    container.setPointerCapture(event.pointerId);
+    if (pointers.size === 2) {
+      const { mid, distance } = pinchState();
+      pinch = { distance, scale, anchor: toMap(mid.x, mid.y) };
+    }
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    const previous = pointers.get(event.pointerId);
+    if (!previous || !view) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (pointers.size === 2 && pinch) {
+      const { mid, distance } = pinchState();
+      zoomAround(pinch.scale * (distance / pinch.distance), mid.x, mid.y, pinch.anchor);
+    } else if (pointers.size === 1) {
+      const box = container.getBoundingClientRect();
+      const dx = ((event.clientX - previous.x) / box.width) * view.w;
+      const dy = ((event.clientY - previous.y) / box.height) * view.h;
+      zoomTo(scale, view.x + view.w / 2 - dx, view.y + view.h / 2 - dy);
+    }
+  }
+
+  function onPointerUp(event: PointerEvent) {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinch = null;
+  }
+
+  // Ctrl/⌘ + wheel, which is also what a trackpad pinch sends. A plain wheel keeps scrolling the page.
+  function onWheel(event: WheelEvent) {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    zoomAround(scale * Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY);
   }
 </script>
 
 <div class="parking-map">
   {#if failed}
     <p class="error">Kunne ikke laste kartet.</p>
-  {:else if !markup}
+  {:else if !template}
     <p class="loading">Laster kart …</p>
   {:else}
-    <div class="scroll" class:whole={showWholeGarage}>
-      <div class="map" bind:this={container}>{@html markup}</div>
+    <div class="frame">
+      <div
+        class="map"
+        class:zoomed={scale > 1}
+        bind:this={container}
+        on:pointerdown={onPointerDown}
+        on:pointermove={onPointerMove}
+        on:pointerup={onPointerUp}
+        on:pointercancel={onPointerUp}
+        on:wheel={onWheel}
+      ></div>
+
+      <div class="zoom-controls">
+        <button aria-label="Zoom inn" disabled={scale >= MAX_SCALE} on:click={() => zoomButton(BUTTON_ZOOM_STEP)}>+</button>
+        <button aria-label="Zoom ut" disabled={scale <= MIN_SCALE} on:click={() => zoomButton(1 / BUTTON_ZOOM_STEP)}>−</button>
+      </div>
     </div>
 
     <div class="footer">
@@ -93,11 +250,7 @@
         <li><span class="swatch unavailable"></span>Ikke DIPS</li>
         <li><span class="bolt" aria-hidden="true">⚡</span>Lader</li>
       </ul>
-      {#if myLabel}
-        <button class="toggle" on:click={() => (showWholeGarage = !showWholeGarage)}>
-          {showWholeGarage ? 'Vis min plass' : 'Vis hele garasjen'}
-        </button>
-      {/if}
+      <button class="toggle" on:click={resetView}>Tilpass</button>
     </div>
   {/if}
 </div>
@@ -113,19 +266,50 @@
     pointer-events: all;
   }
 
-  .scroll {
+  .frame {
+    position: relative;
     border-radius: 5px;
     overflow: hidden;
     background: var(--neutral-10);
   }
 
-  // The whole garage is wide; on small screens it gets a readable minimum width and can be scrolled sideways
-  .scroll.whole {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+  .map {
+    // One finger scrolls the page vertically; sideways drags and two-finger gestures move/zoom the map
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
 
-    .map {
-      min-width: 640px;
+  .map.zoomed {
+    cursor: grab;
+  }
+
+  .map.zoomed:active {
+    cursor: grabbing;
+  }
+
+  .zoom-controls {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    button {
+      width: 44px;
+      height: 44px;
+      font-size: 24px;
+      line-height: 1;
+      border-radius: 5px;
+      background: var(--neutral-30);
+      color: var(--neutral-100);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+
+      &:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
     }
   }
 
