@@ -3,6 +3,7 @@
 	import { location, user } from '$lib/stores/stores';
 	import DropdownMenu from "$lib/components/DropdownMenu.svelte";
 	import { goto } from "$app/navigation";
+	import { infoPageFor } from "$lib/constants";
 </script>
 
 <DropdownMenu>
@@ -18,6 +19,14 @@
         <span>{$location.name}</span>
       </button>
     {/if}
+    <button on:click={() => goto(infoPageFor($location?.id))}>
+      <svg width="24px" height="24px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+        <path d="M12 11V16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="12" cy="8" r="1.2" fill="currentColor"/>
+      </svg>
+      <span>Info</span>
+    </button>
     {#if $user.isAdmin}
       <button on:click={() => goto('/admin/statistics')}>
         <svg width="21" height="17" viewBox="0 0 21 17" fill="none" xmlns="http://www.w3.org/2000/svg">
