@@ -33,6 +33,7 @@ export const THEMES = [
 	{ value: 'warm', label: 'Varm' },
 	{ value: 'cool', label: 'Kald' },
 	// { value: 'halloween', label: 'Halloween' },
-	{ value: 'christmas', label: 'Jul' }
+	{ value: 'christmas', label: 'Jul' },
+	{ value: 'starwars', label: 'Star Wars' }
 	// { value: 'winter', label: 'Vinter' }
 ];

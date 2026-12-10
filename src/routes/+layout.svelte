@@ -9,6 +9,7 @@
 	import ThemeSelector from "$lib/components/ThemeSelector.svelte";
 	import ShyGhost from "$lib/components/halloween/ShyGhost.svelte";
 	import Snow from "$lib/components/christmas/Snow.svelte";
+	import BabyYoda from "$lib/components/starwars/BabyYoda.svelte";
 	import PlusIcon from "$lib/components/PlusIcon.svelte";
 	import LocationPicker from "$lib/components/LocationPicker.svelte";
 
@@ -74,8 +75,12 @@
 	{#if isLoggedIn && !needsLocation && path === '/'}
 		<PlusIcon />
 	{/if}
-	{#if !(isInfoPath(path) || path === '/admin/statistics') && $theme === 'halloween'}
-		<ShyGhost />
+	{#if !(isInfoPath(path) || path === '/admin/statistics')}
+		{#if $theme === 'halloween'}
+			<ShyGhost />
+		{:else if $theme === 'starwars'}
+			<BabyYoda />
+		{/if}
 	{/if}
 	{#if  $theme === 'christmas' || $theme === 'winter'}
 		<Snow />
@@ -137,7 +142,7 @@
 		margin-top: 50px;
 	}
 
-	:global(.halloween-theme), :global(.christmas-theme), :global(.winter-theme) {
+	:global(.halloween-theme), :global(.christmas-theme), :global(.winter-theme), :global(.starwars-theme) {
 		.background {
 			position: fixed;
 			top: 0;
@@ -187,4 +192,15 @@
 
 		}
   }
+
+	:global(.starwars-theme) {
+		.background {
+			background-image: url('/images/star_wars/background.png');
+			background-position: center;
+		}
+
+		.background-overlay {
+			display: none;
+		}
+	}
 </style>

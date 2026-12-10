@@ -1,0 +1,246 @@
+// Shared styles for shy characters (ShyGhost, BabyYoda, ...).
+// Needs to be in a .scss file to work around Svelte removing unused CSS classes,
+// since the scene is cloned and re-attached outside of Svelte.
+// Character-specific colors are set with CSS variables on the scene's variant class:
+// --shy-shadow, --shy-star-a, --shy-star-b, --shy-star-c
+
+$character-width: 80px;
+$character-height: 115px;
+
+// Animation timings
+$exit-speed: 800ms;
+$entrance-speed: 2000ms;
+$shadow-disappear-speed: 400ms;
+$shadow-appear-speed: 800ms;
+$star-entrance-speed: 1500ms;
+$star-exit-speed: 400ms;
+$star-exit-delay: 200ms;
+$star-entrance-delay: 200ms;
+
+@keyframes shy-hover {
+  0% { top: 0; }
+  100% { top: 8px; }
+}
+
+@keyframes star-entrance {
+  0% { transform: rotate(-735deg) scale(0, 0) }
+  100% { transform: rotate(0) scale(1, 1) }
+}
+@keyframes star-exit {
+  0% { transform: rotate(0) scale(1, 1) }
+  100% { transform: rotate(360deg) scale(0, 0) }
+}
+
+@keyframes twinkle {
+  0% { transform: rotate(0deg) scale(1, 1); }
+  25% { transform: rotate(10deg) scale(0.8, 0.8); }
+  50% { transform: rotate(0deg) scale(0.9, 0.9); }
+  75% { transform: rotate(-20deg) scale(0.6, 0.6); }
+  100% { transform: rotate(0deg) scale(1, 1); }
+}
+
+.scene-container {
+  --shy-shadow: #1B1D18;
+  --shy-star-a: #DF814D;
+  --shy-star-b: #FFD186;
+  --shy-star-c: #83D0BC;
+
+  position: absolute;
+  width: 140px;
+  height: 160px;
+  z-index: 0;
+  left: 30px;
+  bottom: 20px;
+
+  &:focus {
+    outline: none;
+  }
+  &.run-away {
+    .shy-character {
+      transform: rotateX(-10deg) scale3d(1.4, 4, 1) translate3d(0, 130%, -30px);
+      transition: transform $exit-speed ease;
+    }
+  }
+  &.descend {
+    .shy-character {
+      transform: translate3d(0, 130%, 0);
+    }
+  }
+}
+
+.character-container {
+  position: relative;
+  width: $character-width;
+  height: $character-height + 25px;
+  padding: 20px 30px 0 30px;
+  overflow: hidden;
+  perspective: 30px;
+}
+
+.shy-character {
+  position: relative;
+  height: $character-height;
+  z-index: 1;
+  transition: transform $entrance-speed ease-out;
+  &.hover {
+    animation: shy-hover 600ms ease-in-out infinite alternate;
+  }
+}
+
+.shadow-container {
+  transition: transform $shadow-appear-speed ease;
+  &.disappear {
+    transform: scale3d(0, 1, 1);
+    transition: transform $shadow-disappear-speed ease;
+  }
+}
+.shadow {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 0;
+  width: 100%;
+  height: 8px;
+  background-color: var(--shy-shadow);
+  border-radius: 100%;
+  z-index: -1;
+}
+.shadow-bottom {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  height: 4px;
+  width: 100%;
+  overflow: hidden;
+  &:after {
+    content: '';
+    display: block;
+    width: 100%;
+    position: absolute;
+    height: 8px;
+    left: 0;
+    bottom: 0;
+    border-radius: 100%;
+    background-color: var(--shy-shadow);
+    z-index: 2;
+  }
+}
+
+.star {
+  position: absolute;
+  animation: twinkle 2s infinite linear;
+  transition: top $star-exit-speed ease-out, left $star-exit-speed ease-out;
+  &.round {
+    .star-element {
+      height: 9px;
+      width: 9px;
+      border-radius: 100%;
+    }
+  }
+  &.pointy {
+    transform: rotate(-15deg);
+    .star-element {
+      height: 6px;
+      width: 6px;
+      &:before,
+      &:after {
+        content: '';
+        display: block;
+        position: absolute;
+        border-radius: 6px;
+      }
+      &:before {
+        height: 6px;
+        width: 12px;
+        left: -3px;
+        top: 0;
+        transform: skewX(60deg);
+      }
+      &:after {
+        height: 12px;
+        width: 6px;
+        right: 0;
+        bottom: -3px;
+        transform: skewY(-60deg);
+      }
+    }
+  }
+  &.color-a .star-element {
+    &, &:before, &:after {
+      background-color: var(--shy-star-a);
+    }
+  }
+  &.color-b .star-element {
+    &, &:before, &:after {
+      background-color: var(--shy-star-b);
+    }
+  }
+  &.color-c .star-element {
+    &, &:before, &:after {
+      background-color: var(--shy-star-c);
+    }
+  }
+}
+@for $i from 1 through 6 {
+  .star-#{$i} {
+    top: 130%;
+    left: 40% + 4% * ($i - 1);
+    transition-delay: $star-exit-delay + 50ms * ($i - 1);
+    animation-delay: $star-entrance-delay * ($i - 1);
+    @if $i % 2 == 1 {
+      z-index: 2;
+    }
+  }
+}
+.move-stars-out {
+  .star-element {
+    animation: star-entrance $star-entrance-speed;
+  }
+}
+.stars-out {
+  .star {
+    transition: top $star-entrance-speed ease-out, left $star-entrance-speed ease-out;
+  }
+  .star-1 {
+    top: 75%;
+    left: 6%;
+  }
+  .star-2 {
+    top: 35%;
+    left: 88%;
+  }
+  .star-3 {
+    top: 8%;
+    left: 20%;
+  }
+  .star-4 {
+    top: 70%;
+    left: 92%;
+  }
+  .star-5 {
+    top: 35%;
+    left: 4%;
+  }
+  .star-6 {
+    top: 2%;
+    left: 70%;
+  }
+  @for $i from 1 through 6 {
+    .star-#{$i} {
+      $delay: $star-entrance-delay * ($i - 1);
+      transition-delay: $delay, $delay;
+      .star-element {
+        animation-delay: $delay;
+      }
+    }
+  }
+}
+.move-stars-in {
+  .star-element {
+    animation: star-exit $star-exit-speed linear;
+  }
+  @for $i from 1 through 6 {
+    .star-#{$i} .star-element {
+      animation-delay: $star-exit-delay - 100ms + 50ms * ($i - 1);
+    }
+  }
+}

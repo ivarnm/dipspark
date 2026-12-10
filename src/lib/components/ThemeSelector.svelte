@@ -7,6 +7,7 @@
 	import Eclipse from '$lib/icons/Eclipse.svelte';
   import ChristmasEclipse from '$lib/icons/ChristmasEclipse.svelte';
   import HalloweenEclipse from '$lib/icons/HalloweenEclipse.svelte';
+  import StarWarsEclipse from '$lib/icons/StarWarsEclipse.svelte';
 
   onMount(() => {
     if (typeof window == 'undefined') return;
@@ -59,6 +60,7 @@
 
   let eclipse = THEMES.find(themeOption => themeOption.value === 'halloween') ? HalloweenEclipse : Eclipse;
   if (THEMES.find(themeOption => themeOption.value === 'christmas')) eclipse = ChristmasEclipse;
+  if (THEMES.find(themeOption => themeOption.value === 'starwars')) eclipse = StarWarsEclipse;
 
 </script>
 

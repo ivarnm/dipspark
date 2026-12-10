@@ -156,3 +156,25 @@
     text-shadow: none;
   }
 }
+
+.starwars-theme {
+  --neutral-0: #05070d; /* Deep space black */
+  --neutral-10: #0b1120; /* Night sky navy */
+  --neutral-30: #1c2436; /* Imperial gunmetal */
+  --neutral-40: #2e3850;
+  --neutral-60: #8b94a8; /* Starship hull grey */
+  --neutral-70: #e8eaf0; /* Starlight white */
+  --neutral-100: #ffffff;
+
+  --primary-60: #fff176;
+  --primary-70: #ffe81f; /* Opening crawl yellow */
+  --primary-80: #e6cf00;
+
+  --secondary-70: #4fc3ff; /* Jedi lightsaber blue */
+  --secondary-80: #2aa8f0;
+
+  --error: #ff3b3b; /* Sith red */
+
+  --slack-bg: #4A154B;
+  --slack-border: 1px solid var(--slack-bg);
+}

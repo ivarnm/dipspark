@@ -3,6 +3,7 @@
   import styles from '$lib/Styles'
   import Button from "$lib/components/Button.svelte";
 	import HalloweenPlusIcon from '$lib/icons/HalloweenPlusIcon.svelte';
+	import LightsaberPlusIcon from '$lib/icons/LightsaberPlusIcon.svelte';
 
 </script>
 
@@ -11,6 +12,12 @@
   {#if $theme === 'halloween'}
   <Button style={{backgroundColor: '--transparent', borderRadius: '50%', padding: '0'}}>
       <HalloweenPlusIcon />
+    </Button>
+  {:else if $theme === 'starwars'}
+    <Button style={{backgroundColor: '--neutral-10', hoverColor: '--neutral-30', borderRadius: '50%', padding: '0', border: '2px solid var(--neutral-40)'}}>
+      <div class="circle">
+        <LightsaberPlusIcon />
+      </div>
     </Button>
     {:else}
     <Button style={{...styles.button.primary, borderRadius: '50%', padding: '0'}}>
