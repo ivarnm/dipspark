@@ -130,7 +130,7 @@
 	.navbar {
 		display: flex;
 		justify-content: space-between;
-		align-items: center;
+		align-items: flex-start;
 		margin: 16px 30px 0 30px;
 		gap: 2px;
 		pointer-events: all;
@@ -139,15 +139,16 @@
 	.brand {
 		display: flex;
 		flex-direction: column;
-		justify-content: center;
 		flex: 1;
+		/* Matches the avatar button's padding so the logo lines up with the visible avatar */
+		margin-top: 6px;
 		min-width: 0;
 	}
 
 	.location-name {
-		margin-top: 2px;
+		margin-top: 4px;
 		color: var(--neutral-70);
-		font-size: 15px;
+		font-size: 18px;
 	}
 
 	.logo-large {

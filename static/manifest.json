@@ -4,7 +4,15 @@
     "display": "standalone",
     "start_url": "/",
     "id": "/",
+    "background_color": "#1C1E21",
+    "theme_color": "#1C1E21",
     "icons": [
+        {
+            "src": "logo_650.png",
+            "sizes": "650x650",
+            "type": "image/png",
+            "purpose": "any"
+        },
         {
             "src": "logo.png",
             "sizes": "159x159",

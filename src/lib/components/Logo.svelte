@@ -9,8 +9,8 @@
   a {
     margin: 0;
     padding: 0;
-    font-size: 28px;
-    line-height: 1.1;
+    font-size: 36px;
+    line-height: 1;
     font-weight: 700;
     color: var(--neutral-70);
     text-decoration: none;

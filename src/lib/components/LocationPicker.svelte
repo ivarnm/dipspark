@@ -56,7 +56,7 @@
   <div class="options">
     {#each locations as location (location.id)}
       <Button
-        style={location.id === currentLocationId ? styles.button.secondary : styles.button.neutral}
+        style={styles.button.neutral}
         loading={savingLocationId === location.id}
         disabled={isLocked && location.id !== currentLocationId}
         on:buttonClick={() => select(location.id)}
