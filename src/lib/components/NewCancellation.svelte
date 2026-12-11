@@ -1,9 +1,8 @@
 <script lang="ts">
   import { bookingDays, user } from '$lib/stores/stores'
-  import { BookDay, DeleteBooking, GetBookingDays } from '$lib/Api'
+  import { BookDay, DeleteBooking, GetBookingDays, bookingFailureMessage } from '$lib/Api'
   import DateFormat from '$lib/helpers/DateFormat'
   import type { BookingDay } from '$lib/model/models'
-	import Error from '../../routes/+error.svelte';
 	import Button from './Button.svelte';
 	import styles from '$lib/Styles';
 
@@ -12,6 +11,7 @@
   let originalSelection: string[] = [];
   let selection: string[] = [];
   let isProcessing = false;
+  let errorMessage = '';
 
   bookingDays.subscribe(value => {
     originalSelection = value.filter(b => booked(b)).map(b => b.date);
@@ -27,20 +27,32 @@
   const submit = async () => {
     if (isProcessing) return;
     isProcessing = true;
+    errorMessage = '';
     const boookingsToAdd = selection.filter(item => !originalSelection.includes(item));
     const bookingsToRemove = originalSelection.filter(item => !selection.includes(item));
 
     try {
-      const addRequests = boookingsToAdd.map(date => BookDay(fetch, {userId: $user.id, date: date, isCancellationBooking: true}));
+      const addRequests = boookingsToAdd.map(date =>
+        BookDay(fetch, {userId: $user.id, date: date, isCancellationBooking: true}).then(result => result.failure ?? null));
       const deleteRequests = bookingsToRemove.map(date => {
         const bookingId = $bookingDays.find(day => day.date == date)!.bookings.find(b => b.user.id == $user.id)!.id;
-        return DeleteBooking(fetch, bookingId)
-      })
-      await Promise.all([...addRequests, ...deleteRequests])
+        return DeleteBooking(fetch, bookingId);
+      });
+      const failures = (await Promise.all([...addRequests, ...deleteRequests])).filter(f => f !== null);
+      if (failures.includes('signedOut')) {
+        errorMessage = bookingFailureMessage('signedOut', 'book');
+        return;
+      }
+      if (failures.length > 0) {
+        const total = addRequests.length + deleteRequests.length;
+        errorMessage = `${failures.length} av ${total} endringer ble ikke lagret. Prøv igjen.`;
+      }
+      // Resets the checkboxes to what is actually saved
       $bookingDays = await GetBookingDays(fetch);
-    } 
+    }
     catch (ex) {
-      console.error('Error:', (ex as Error).message);
+      console.error(ex);
+      errorMessage = 'Noe gikk galt. Last inn siden på nytt for å se hva som ble lagret.';
     }
     finally {
       isProcessing = false;
@@ -66,6 +78,9 @@
             style={{...styles.button.primary, disabledOpacity: 1, disabledBackgroundColor: '--neutral-40', disabledColor: '--neutral-70'}}>
         Bekreft
     </Button>
+    {#if errorMessage}
+      <p class="error" role="alert">{errorMessage}</p>
+    {/if}
   </div>
 </div>
 
@@ -87,6 +102,12 @@
 		margin: 0;
 		padding: 0;
 	}
+
+  .error {
+    margin: 10px 0 0 0;
+    font-size: 16px;
+    color: var(--error);
+  }
 
   .submit {
     width: 100%;

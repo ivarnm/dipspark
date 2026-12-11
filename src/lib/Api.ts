@@ -6,7 +6,8 @@ type FetchFunction = (input: RequestInfo | URL, init?: RequestInit) => Promise<R
 export async function GetBookingDays(fetch: FetchFunction): Promise<BookingDay[]> {
   try {
     const res = await fetch("/api/bookings");
-    let bookingDays = (await res.json()) as BookingDay[];
+    if (!res.ok) throw new Error(`GET /api/bookings failed: ${res.status}`);
+    const bookingDays = (await res.json()) as BookingDay[];
     return bookingDays;
   } 
   catch (ex) {
@@ -17,8 +18,17 @@ export async function GetBookingDays(fetch: FetchFunction): Promise<BookingDay[]
   }
 }
 
-// Returns 'full' when there are no parking spaces left that day
-export async function BookDay(fetch: FetchFunction, request: BookingRequest): Promise<Booking | 'full' | undefined> {
+export type BookingFailure = 'full' | 'forbidden' | 'signedOut' | 'error';
+export type BookDayResult = { booking: Booking, failure?: undefined } | { booking?: undefined, failure: BookingFailure };
+
+function failureFromStatus(status: number): BookingFailure {
+  if (status === 409) return 'full';
+  if (status === 401) return 'signedOut';
+  if (status === 403) return 'forbidden';
+  return 'error';
+}
+
+export async function BookDay(fetch: FetchFunction, request: BookingRequest): Promise<BookDayResult> {
   try {
     const response = await fetch("/api/bookings", {
       method: 'POST',
@@ -27,33 +37,50 @@ export async function BookDay(fetch: FetchFunction, request: BookingRequest): Pr
       },
       body: JSON.stringify(request)
     });
-
-    if (response.status === 409) {
-      return 'full';
-    }
     if (!response.ok) {
-      console.error('API Error:', response.statusText);
-      return;
+      console.error('API Error:', response.status, response.statusText);
+      return { failure: failureFromStatus(response.status) };
     }
-    return await response.json() as Booking;    
-  } 
+    return { booking: await response.json() as Booking };
+  }
   catch (ex) {
     console.error('Error:', (ex as Error).message);
+    return { failure: 'error' };
   }
 }
 
-export async function DeleteBooking(fetch: FetchFunction, bookingId: string) {
+// Returns null when the booking is gone (also if it was already deleted)
+export async function DeleteBooking(fetch: FetchFunction, bookingId: string): Promise<BookingFailure | null> {
   try {
     const response = await fetch(`/api/bookings/${bookingId}`, {
       method: 'DELETE',
     });
-    if (!response.ok) {
-      console.error('API Error:', response.statusText);
-      return;
+    if (!response.ok && response.status !== 404) {
+      console.error('API Error:', response.status, response.statusText);
+      return failureFromStatus(response.status);
     }
-  } 
+    return null;
+  }
   catch (ex) {
     console.error('Error:', (ex as Error)?.message);
+    return 'error';
+  }
+}
+
+export function bookingFailureMessage(failure: BookingFailure, action: 'book' | 'delete'): string {
+  switch (failure) {
+    case 'full':
+      return 'Det ble fullt før bookingen din gikk gjennom.';
+    case 'signedOut':
+      return 'Du er logget ut. Last inn siden på nytt og logg inn.';
+    case 'forbidden':
+      return action === 'book'
+        ? 'Kunne ikke booke denne dagen.'
+        : 'Du kan ikke fjerne denne bookingen.';
+    default:
+      return action === 'book'
+        ? 'Noe gikk galt, og bookingen ble ikke lagret. Prøv igjen.'
+        : 'Noe gikk galt, og reservasjonen ble ikke fjernet. Prøv igjen.';
   }
 }
 

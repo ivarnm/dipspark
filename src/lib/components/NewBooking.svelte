@@ -2,7 +2,7 @@
   import { bookingDays, location, user, wantsCharger } from '$lib/stores/stores'
   import styles from '$lib/Styles'
   import BookingUtils from "$lib/helpers/BookingUtils"
-  import { BookDay, GetBookingDays } from '$lib/Api'
+  import { BookDay, GetBookingDays, bookingFailureMessage } from '$lib/Api'
 	import BookedDate from '$lib/components/BookedDate.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import type { BookingDay } from '$lib/model/models';
@@ -23,6 +23,7 @@
 
   let isBookingAll = false;
   let bookAllResult = '';
+  let bookAllFailed = false;
 
   $: dateStyles = $bookingDays.map((day, i) => {
     const fullyBooked = !spotsLeft[i] && !haveBookedDay(day);
@@ -48,23 +49,37 @@
     if (isBookingAll || bookableWeekdays.length === 0) return;
     isBookingAll = true;
     bookAllResult = '';
-    const results = await Promise.all(bookableWeekdays.map(day => BookDay(fetch, {
-      userId: $user.id,
-      date: day.date,
-      isCancellationBooking: false,
-      ...(CHARGERS_ENABLED && $location.assignsSpaces ? { wantsCharger: $wantsCharger } : {}),
-    })));
-    $bookingDays = await GetBookingDays(fetch);
+    bookAllFailed = false;
+    try {
+      const results = await Promise.all(bookableWeekdays.map(day => BookDay(fetch, {
+        userId: $user.id,
+        date: day.date,
+        isCancellationBooking: false,
+        ...(CHARGERS_ENABLED && $location.assignsSpaces ? { wantsCharger: $wantsCharger } : {}),
+      })));
 
-    const booked = results.filter(r => r && r !== 'full').length;
-    const full = results.filter(r => r === 'full').length;
-    const failed = results.length - booked - full;
-    bookAllResult = [
-      `Booket ${booked} ${booked === 1 ? 'dag' : 'dager'}.`,
-      full > 0 ? `${full} ${full === 1 ? 'dag' : 'dager'} ble fulle før bookingen gikk gjennom.` : '',
-      failed > 0 ? `${failed} ${failed === 1 ? 'booking' : 'bookinger'} feilet.` : '',
-    ].filter(Boolean).join(' ');
-    isBookingAll = false;
+      const booked = results.filter(r => r.booking).length;
+      const full = results.filter(r => r.failure === 'full').length;
+      const failed = results.length - booked - full;
+      bookAllFailed = failed > 0;
+      if (results.some(r => r.failure === 'signedOut')) {
+        bookAllResult = bookingFailureMessage('signedOut', 'book');
+        return;
+      }
+      bookAllResult = [
+        `Booket ${booked} ${booked === 1 ? 'dag' : 'dager'}.`,
+        full > 0 ? `${full} ${full === 1 ? 'dag' : 'dager'} ble fulle før bookingen gikk gjennom.` : '',
+        failed > 0 ? `${failed} ${failed === 1 ? 'dag' : 'dager'} kunne ikke bookes. Prøv igjen.` : '',
+      ].filter(Boolean).join(' ');
+
+      try {
+        $bookingDays = await GetBookingDays(fetch);
+      } catch (ex) {
+        console.error(ex);
+      }
+    } finally {
+      isBookingAll = false;
+    }
   }
 </script>
 
@@ -105,7 +120,7 @@
         </span>
       </Button>
       {#if bookAllResult}
-        <p class="hint" role="status">{bookAllResult}</p>
+        <p class="hint" class:error={bookAllFailed} role={bookAllFailed ? 'alert' : 'status'}>{bookAllResult}</p>
       {/if}
     </div>
   {/if}
@@ -174,6 +189,10 @@
   .book-all {
     width: 100%;
     pointer-events: all;
+  }
+
+  .hint.error {
+    color: var(--error);
   }
 
   .book-all .hint {

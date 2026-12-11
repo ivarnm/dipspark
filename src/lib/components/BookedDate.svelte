@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   import { user, location, bookingDays, wantsCharger } from "$lib/stores/stores"
-  import { BookDay, DeleteBooking, GetBookingDays } from '$lib/Api'
+  import { BookDay, DeleteBooking, GetBookingDays, bookingFailureMessage } from '$lib/Api'
   import styles from '$lib/Styles'
   import DateFormat from "$lib/helpers/DateFormat"
   import BookingUtils from "$lib/helpers/BookingUtils"
@@ -18,7 +18,7 @@
   const COLLAPSED_NAMES = 8;
 
   let isProcessing = false;
-  let isFull = false;
+  let errorMessage = '';
   let showAllNames = false;
 
   const dispatch = createEventDispatcher();
@@ -38,41 +38,62 @@
     dispatch('buttonClick');
   };
 
-  const bookDay = async () => {
-    if (isProcessing) return; 
-    isProcessing = true;
-    isFull = false;
-    const result = await BookDay(fetch, {
-      userId: $user.id,
-      date: bookingDay.date,
-      isCancellationBooking: $user.hasPermanentParkingSpot,
-      ...(CHARGERS_ENABLED && assignsSpaces ? { wantsCharger: $wantsCharger } : {}),
-    });
-    if (result && result !== 'full') {
-      bookingDay.bookings.push(result);
-      const bookingIndex = $bookingDays.findIndex(bd => bd.date == bookingDay.date);
-      $bookingDays[bookingIndex] = bookingDay;
-    } else {
-      isFull = result === 'full';
+  // Keeps the current list if the refresh itself fails
+  const refreshBookingDays = async () => {
+    try {
       $bookingDays = await GetBookingDays(fetch);
+    } catch (ex) {
+      console.error(ex);
     }
-    
-    isProcessing = false;
+  }
+
+  const replaceBookingDay = () => {
+    const bookingIndex = $bookingDays.findIndex(bd => bd.date == bookingDay.date);
+    $bookingDays[bookingIndex] = bookingDay;
+  }
+
+  const bookDay = async () => {
+    if (isProcessing) return;
+    isProcessing = true;
+    errorMessage = '';
+    try {
+      const result = await BookDay(fetch, {
+        userId: $user.id,
+        date: bookingDay.date,
+        isCancellationBooking: $user.hasPermanentParkingSpot,
+        ...(CHARGERS_ENABLED && assignsSpaces ? { wantsCharger: $wantsCharger } : {}),
+      });
+      if (result.booking) {
+        bookingDay.bookings.push(result.booking);
+        replaceBookingDay();
+      } else {
+        errorMessage = bookingFailureMessage(result.failure, 'book');
+        // The day may have filled up or been booked from another tab, so show the current state
+        if (result.failure !== 'signedOut') await refreshBookingDays();
+      }
+    } finally {
+      isProcessing = false;
+    }
   }
 
   const deleteBooking = async () => {
-    if (isProcessing) return; 
-    isProcessing = true;
+    if (isProcessing) return;
     const bookingToDelete = bookingDay.bookings.find(booking => booking.user.id == $user.id);
-    if (!bookingToDelete) {
+    if (!bookingToDelete) return;
+    isProcessing = true;
+    errorMessage = '';
+    try {
+      const failure = await DeleteBooking(fetch, bookingToDelete.id);
+      if (failure) {
+        errorMessage = bookingFailureMessage(failure, 'delete');
+        if (failure === 'forbidden') await refreshBookingDays();
+        return;
+      }
+      bookingDay.bookings = bookingDay.bookings.filter(booking => booking.id != bookingToDelete.id);
+      replaceBookingDay();
+    } finally {
       isProcessing = false;
-      return;
-    };
-    await DeleteBooking(fetch, bookingToDelete.id);
-    bookingDay.bookings = bookingDay.bookings.filter(booking => booking.id != bookingToDelete.id);
-    const bookingIndex = $bookingDays.findIndex(bd => bd.date == bookingDay.date);
-    $bookingDays[bookingIndex] = bookingDay;
-    isProcessing = false;
+    }
   }
 
 </script>
@@ -112,8 +133,8 @@
         </div>
       {/if}
 
-      {#if isFull}
-        <p class="notice" role="alert">Det ble fullt før bookingen din gikk gjennom.</p>
+      {#if errorMessage}
+        <p class="notice" role="alert">{errorMessage}</p>
       {/if}
 
       {#if mySpace && $location.mapUrl}
