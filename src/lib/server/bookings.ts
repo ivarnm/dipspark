@@ -153,7 +153,8 @@ async function insertWithFreeSpace(request: BookingInput, locationId: string, wa
         )
       ORDER BY ${chargerOrder} ps."sortOrder", ps."label"
       LIMIT 1
-      ON CONFLICT DO NOTHING
+      -- Only a space taken at the same moment is retried; a second booking by the same user that day must fail
+      ON CONFLICT ("parkingSpaceId", "date") DO NOTHING
       RETURNING "id", "date", "isCancellationBooking", "userId", "parkingSpaceId"
     )
     SELECT c."id", c."date", c."isCancellationBooking", c."userId", u."name" AS "userName", ps."label", ps."hasCharger"
@@ -166,4 +167,11 @@ async function insertWithFreeSpace(request: BookingInput, locationId: string, wa
 export function setToMidnight(date: Date): Date {
   date.setUTCHours(0, 0, 0, 0);
   return date;
+}
+
+// The user already has a booking that day (Booking_userId_date_key), e.g. two requests at the same moment
+export function isDuplicateBooking(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  // P2002 from Prisma queries, P2010 with Postgres' unique_violation from raw queries
+  return error.code === 'P2002' || (error.code === 'P2010' && (error.meta as { code?: string } | undefined)?.code === '23505');
 }

@@ -28,6 +28,13 @@
       <span>Info</span>
     </button>
     {#if $user.isAdmin}
+      <button on:click={() => goto('/admin/spaces')}>
+        <svg width="24px" height="24px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="2"/>
+          <path d="M9.5 17V7H13C14.6569 7 16 8.34315 16 10C16 11.6569 14.6569 13 13 13H9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Plasser</span>
+      </button>
       <button on:click={() => goto('/admin/statistics')}>
         <svg width="21" height="17" viewBox="0 0 21 17" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M1.97998 15.6667H19.98" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>

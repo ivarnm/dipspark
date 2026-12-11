@@ -64,3 +64,10 @@ async function loadLocations(): Promise<Map<string, ParkingLocation>> {
     weeklyRelease: WEEKLY_BOOKING_RELEASE[location.id] ?? null,
   }]));
 }
+
+// Location from a ?locationId= query parameter, falling back to the user's own; null for an unknown id
+export async function locationFromQuery(url: URL, fallbackLocationId: string | null | undefined): Promise<ParkingLocation | null> {
+  const requested = url.searchParams.get('locationId');
+  if (!requested) return getLocation(fallbackLocationId);
+  return (await getLocations()).get(requested) ?? null;
+}

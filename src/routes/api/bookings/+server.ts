@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import type { BookingRequest, User } from '$lib/model/models';
-import { canBook, createBooking, getBookingDays, setToMidnight, type BookingInput } from '$lib/server/bookings';
+import { canBook, createBooking, getBookingDays, isDuplicateBooking, setToMidnight, type BookingInput } from '$lib/server/bookings';
 
 export const GET: RequestHandler = async ({ locals }) => {
   const user = (await locals.auth())!.user as unknown as User;
@@ -22,7 +22,15 @@ export const POST: RequestHandler = async ({ locals, request }) => {
     return json({ error: 'User is not allowed to book the parking spot' }, { status: 403 });
   }
 
-  const created = await createBooking(bookingRequest, user);
+  let created;
+  try {
+    created = await createBooking(bookingRequest, user);
+  } catch (error) {
+    if (isDuplicateBooking(error)) {
+      return json({ error: 'User is not allowed to book the parking spot' }, { status: 403 });
+    }
+    throw error;
+  }
   if (!created) {
     return json({ error: 'No parking spaces left' }, { status: 409 });
   }

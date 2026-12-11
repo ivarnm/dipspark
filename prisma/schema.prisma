@@ -81,15 +81,15 @@ model Booking {
   userId                String
   user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   isCancellationBooking Boolean       @default(false)
-  locationId            String        @default("trondheim")
+  locationId            String
   location              Location      @relation(fields: [locationId], references: [id])
   // Set when the location assigns specific spaces (Bodø); null in Trondheim
   parkingSpaceId        String?
   parkingSpace          ParkingSpace? @relation(fields: [parkingSpaceId], references: [id], onDelete: Restrict)
 
   @@unique([parkingSpaceId, date])
+  @@unique([userId, date])
   @@index([locationId, date])
-  @@index([userId])
 }
 
 model Location {

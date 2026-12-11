@@ -57,9 +57,9 @@ export async function DeleteBooking(fetch: FetchFunction, bookingId: string) {
   }
 }
 
-export async function GetUsers(fetch: FetchFunction): Promise<User[]> {
+export async function GetUsers(fetch: FetchFunction, locationId: string): Promise<User[]> {
   try {
-    const res = await fetch("/api/users");
+    const res = await fetch(`/api/admin/statistics/users?locationId=${encodeURIComponent(locationId)}`);
     const users = (await res.json()) as User[];
     return users;
   } 
@@ -129,9 +129,9 @@ export async function GetThemeStatistics(fetch: FetchFunction): Promise<ThemeSta
   }
 }
 
-export async function GetAllBookings(fetch: FetchFunction): Promise<Booking[]> {
+export async function GetAllBookings(fetch: FetchFunction, locationId: string): Promise<Booking[]> {
   try {
-    const res = await fetch("/api/admin/statistics/bookings");
+    const res = await fetch(`/api/admin/statistics/bookings?locationId=${encodeURIComponent(locationId)}`);
     const result = (await res.json()) as Booking[];
     result.forEach(booking => booking.date = new Date(booking.date));
     return result;
@@ -141,5 +141,27 @@ export async function GetAllBookings(fetch: FetchFunction): Promise<Booking[]> {
     throw error(500, {
       message: 'Noe gikk galt'
     });
+  }
+}
+
+export type ParkingSpaceUpdate = { isActive?: boolean, hasCharger?: boolean, sortOrder?: number };
+
+export async function UpdateParkingSpace(fetch: FetchFunction, id: string, update: ParkingSpaceUpdate): Promise<boolean> {
+  try {
+    const response = await fetch(`/api/admin/parking-spaces/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(update)
+    });
+    if (!response.ok) {
+      console.error('API Error:', response.statusText);
+    }
+    return response.ok;
+  }
+  catch (ex) {
+    console.error('Error:', (ex as Error)?.message);
+    return false;
   }
 }
