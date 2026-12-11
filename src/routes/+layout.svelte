@@ -176,6 +176,8 @@
 		perspective: 400px;
 		perspective-origin: 50% 0%;
 		mask-image: linear-gradient(to bottom, transparent 0%, black 40%);
+		/* Flicked Grogu bounces before vanishing into the faded top (see Flickable.ts) */
+		--flick-area-top: 0.25;
 		--neutral-70: #ffe81f;
 		--neutral-100: #ffe81f;
 
@@ -213,8 +215,6 @@
 		/* Grogu and the + button ride along on the crawl below the content */
 		.crawl-tail {
 			position: relative;
-			/* Containing block for Grogu's fixed reappear position */
-			contain: layout;
 			height: 300px;
 		}
 

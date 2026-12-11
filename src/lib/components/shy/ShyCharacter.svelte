@@ -6,14 +6,20 @@
 
 	/** Extra class on the scene, used to scope character-specific styles (e.g. star colors). */
 	export let variant = '';
+	/** Grab and flick the character around instead of it escaping. */
+	export let flickable = false;
 
-	const dispatch = createEventDispatcher<{ runaway: void }>();
+	const dispatch = createEventDispatcher<{ runaway: void; flick: void }>();
 
 	let sceneEl: HTMLElement;
 	let character: ShyCharacter | null = null;
 
 	onMount(() => {
-		character = new ShyCharacter(sceneEl, () => dispatch('runaway'));
+		character = new ShyCharacter(sceneEl, {
+			onRunAway: () => dispatch('runaway'),
+			flickable,
+			onFlick: () => dispatch('flick')
+		});
 		character.start();
 	});
 
