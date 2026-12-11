@@ -1,9 +1,19 @@
+import Flickable from './Flickable';
+
 type Timer = ReturnType<typeof setTimeout>;
+
+export type ShyCharacterOptions = {
+  onRunAway?: () => void;
+  /** Instead of escaping, the character can be grabbed and flicked around the screen. */
+  flickable?: boolean;
+  onFlick?: () => void;
+};
 
 /**
  * Drives a "shy" character scene: it idles and blinks/waves, and when the user
  * hovers, clicks or focuses it, it escapes into the ground and reappears at a
- * random position on the screen.
+ * random position on the screen. When flickable, it stays put and can be grabbed
+ * and flicked around instead.
  *
  * Expected markup inside the scene element (see ShyCharacter.svelte):
  * `.shy-character`, `.shy-eye` (blinks), `.shy-wave` (waves) and `.shadow-container`.
@@ -17,8 +27,9 @@ export default class ShyCharacter {
   private destroyed = false;
   private activityInterval: ReturnType<typeof setInterval> | null = null;
   private timeouts = new Set<Timer>();
+  private flickable: Flickable | null = null;
 
-  constructor(el: HTMLElement, private readonly onRunAway?: () => void) {
+  constructor(el: HTMLElement, private readonly options: ShyCharacterOptions = {}) {
     this.scene = el;
     this.template = el.cloneNode(true) as HTMLElement;
     this.container = el.parentElement ?? document.body;
@@ -27,11 +38,14 @@ export default class ShyCharacter {
   start() {
     this.hover();
     this.startActivity();
-    this.prepareEscape();
+    if (this.options.flickable) this.prepareFlick();
+    else this.prepareEscape();
   }
 
   destroy() {
     this.destroyed = true;
+    this.flickable?.destroy();
+    this.flickable = null;
     this.stopActivity();
     this.timeouts.forEach(clearTimeout);
     this.timeouts.clear();
@@ -108,12 +122,25 @@ export default class ShyCharacter {
     this.scene.addEventListener('focus', escape);
   }
 
+  prepareFlick() {
+    this.flickable = new Flickable(this.scene, {
+      hitbox: () => this.character?.firstElementChild ?? null,
+      onGrab: () => {
+        this.stopActivity();
+        this.blink();
+      },
+      onFlick: () => this.options.onFlick?.(),
+      onBounce: () => this.blink(),
+      onRest: () => this.startActivity()
+    });
+  }
+
   runAway() {
     if (this.isEscaping) return;
 
     this.stopActivity();
     this.isEscaping = true;
-    this.onRunAway?.();
+    this.options.onRunAway?.();
     this.scene.classList.add('run-away', 'move-stars-in');
     this.scene.classList.remove('stars-out');
     this.later(() => {

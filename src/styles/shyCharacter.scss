@@ -244,3 +244,20 @@ $star-entrance-delay: 200ms;
     }
   }
 }
+
+// Grabbable characters (see Flickable.ts)
+.scene-container.flickable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+
+  &.grabbing {
+    cursor: grabbing;
+  }
+  // Once picked up, stay above the page content so it can always be grabbed again
+  &.thrown {
+    z-index: 20;
+  }
+}

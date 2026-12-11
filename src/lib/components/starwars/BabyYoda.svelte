@@ -6,14 +6,14 @@
 	const ESCAPES_FOR_CRAWL = 3;
 	let escapes = 0;
 
-	// Easter egg: scaring Grogu away three times toggles the opening crawl
-	function onRunAway() {
+	// Easter egg: flicking Grogu around three times toggles the opening crawl
+	function onFlick() {
 		escapes++;
 		if (escapes % ESCAPES_FOR_CRAWL === 0) starWarsCrawl.update((on) => !on);
 	}
 </script>
 
-<ShyCharacter variant="shy-baby-yoda" on:runaway={onRunAway}>
+<ShyCharacter variant="shy-baby-yoda" flickable on:flick={onFlick}>
 	<svg class="grogu" viewBox="-6 -2 212 112" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 		<defs>
 			<!-- Thick black sticker outline around the whole character -->
