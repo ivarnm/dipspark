@@ -28,9 +28,8 @@ export type FlickableOptions = {
  *
  * It's positioned (fixed) within its containing block, which may be transformed, like the
  * tilted Star Wars crawl. Collisions are therefore checked both against the containing
- * block and against where the element actually ends up on screen.
- * Set `--flick-area-top` (a fraction of the viewport height) on an ancestor to keep the
- * element further down from the top of the screen, e.g. where the crawl fades out.
+ * block and against where the element actually ends up on screen. If the containing block
+ * changes mid-flight (e.g. the crawl starting), it carries on from the same spot on screen.
  */
 export default class Flickable {
   private x = 0;
@@ -47,7 +46,7 @@ export default class Flickable {
   private samples: Sample[] = [];
   private frame: number | null = null;
   private lastFrameTime = 0;
-  private lastScreenRect: Rect | null = null;
+  private lastScreenRect: DOMRect | null = null;
   private hitboxInsets: Rect = { left: 0, top: 0, right: 0, bottom: 0 };
 
   constructor(private readonly el: HTMLElement, private readonly options: FlickableOptions = {}) {
@@ -90,34 +89,45 @@ export default class Flickable {
     return null;
   }
 
+  /** The element's own pixels per screen pixel, at its current place on screen. */
+  private screenScale(rect: { width: number; height: number }) {
+    return {
+      x: rect.width ? this.el.offsetWidth / rect.width : 1,
+      y: rect.height ? this.el.offsetHeight / rect.height : 1
+    };
+  }
+
   /**
-   * Handles the containing block changing under the element (e.g. the crawl toggling).
-   * Returns false if the element was sent back to its original spot.
+   * Handles the containing block changing under the element (e.g. the crawl toggling),
+   * by moving it back to where it was on screen, with the same on-screen speed.
    */
   private syncBlock() {
     const block = this.fixedContainingBlock();
-    if (block === this.block) return true;
+    if (block === this.block) return;
     this.block = block;
-    if (!this.positioned) return true;
+    const before = this.lastScreenRect;
+    if (!this.positioned || !before) return;
 
-    if (!block && this.lastScreenRect) {
-      // Back to plain screen coordinates: carry on from where it was on screen
-      this.x = this.rawX = this.lastScreenRect.left;
-      this.y = this.rawY = this.lastScreenRect.top;
-      return true;
+    const oldScale = this.screenScale(before);
+    const screenVx = this.vx / oldScale.x;
+    const screenVy = this.vy / oldScale.y;
+    // The new block may be transformed in any way, so home in on the old screen position
+    for (let i = 0; i < 5; i++) {
+      this.render();
+      const rect = this.el.getBoundingClientRect();
+      const scale = this.screenScale(rect);
+      const dx = (before.left - rect.left) * scale.x;
+      const dy = (before.top - rect.top) * scale.y;
+      this.x += dx;
+      this.y += dy;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) break;
     }
-    this.goHome();
-    return false;
-  }
-
-  private goHome() {
-    this.stop();
-    this.positioned = false;
-    this.vx = this.vy = 0;
-    for (const prop of ['position', 'left', 'top', 'right', 'bottom', 'transform']) {
-      this.el.style.removeProperty(prop);
-    }
-    this.options.onRest?.();
+    this.render();
+    const newScale = this.screenScale(this.el.getBoundingClientRect());
+    this.vx = screenVx * newScale.x;
+    this.vy = screenVy * newScale.y;
+    this.rawX = this.x;
+    this.rawY = this.y;
   }
 
   private hitboxElement() {
@@ -170,8 +180,7 @@ export default class Flickable {
     this.el.style.top = `${this.y}px`;
     const tilt = Math.max(-MAX_TILT_DEG, Math.min(MAX_TILT_DEG, this.vx * 15));
     this.el.style.transform = tilt ? `rotate(${tilt}deg)` : '';
-    const rect = this.el.getBoundingClientRect();
-    this.lastScreenRect = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+    this.lastScreenRect = this.el.getBoundingClientRect();
   }
 
   /** Keeps the element inside its containing block. Returns whether it bounced. */
@@ -216,11 +225,10 @@ export default class Flickable {
   /** Which screen edges the visible part of the element is past. */
   private offScreen() {
     const rect = this.hitboxElement().getBoundingClientRect();
-    const areaTop = parseFloat(getComputedStyle(this.el).getPropertyValue('--flick-area-top')) || 0;
     return {
       left: rect.left < 0,
       right: rect.right > window.innerWidth,
-      top: rect.top < areaTop * window.innerHeight,
+      top: rect.top < 0,
       bottom: rect.bottom > window.innerHeight
     };
   }
@@ -266,9 +274,9 @@ export default class Flickable {
   private onPointerMove = (e: PointerEvent) => {
     if (e.pointerId !== this.pointerId) return;
     // Screen movement in the element's own pixels, which differ in e.g. the crawl's perspective
-    const rect = this.el.getBoundingClientRect();
-    const dx = (e.clientX - this.lastPointer.x) * (rect.width ? this.el.offsetWidth / rect.width : 1);
-    const dy = (e.clientY - this.lastPointer.y) * (rect.height ? this.el.offsetHeight / rect.height : 1);
+    const scale = this.screenScale(this.el.getBoundingClientRect());
+    const dx = (e.clientX - this.lastPointer.x) * scale.x;
+    const dy = (e.clientY - this.lastPointer.y) * scale.y;
     this.lastPointer = { x: e.clientX, y: e.clientY };
 
     this.rawX += dx;
@@ -317,7 +325,7 @@ export default class Flickable {
 
   private step = (now: number) => {
     this.frame = null;
-    if (!this.syncBlock()) return;
+    this.syncBlock();
     // Cap the step so a background tab doesn't teleport the element
     const dt = Math.min(now - this.lastFrameTime, 50);
     this.lastFrameTime = now;
@@ -355,7 +363,8 @@ export default class Flickable {
   }
 
   private onResize = () => {
-    if (!this.positioned || !this.syncBlock()) return;
+    if (!this.positioned) return;
+    this.syncBlock();
     this.collideWithBlock(false);
     this.render();
   };

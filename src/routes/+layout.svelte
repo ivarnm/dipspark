@@ -37,6 +37,7 @@
 
 	let crawlPlane: HTMLElement;
 	$: if ($starWarsCrawl && crawlPlane) {
+		window.scrollTo({ top: 0, behavior: 'instant' });
 		crawlPlane.scrollTop = 0;
 		// So arrow keys / space scroll the crawl
 		tick().then(() => crawlPlane.focus({ preventScroll: true }));
@@ -176,8 +177,6 @@
 		perspective: 400px;
 		perspective-origin: 50% 0%;
 		mask-image: linear-gradient(to bottom, transparent 0%, black 40%);
-		/* Flicked Grogu bounces before vanishing into the faded top (see Flickable.ts) */
-		--flick-area-top: 0.25;
 		--neutral-70: #ffe81f;
 		--neutral-100: #ffe81f;
 
@@ -192,7 +191,7 @@
 			scrollbar-width: none;
 			transform-origin: 50% 100%;
 			transform: rotateX(32deg);
-			animation: crawl-in 2.5s ease-in-out 4s backwards;
+			animation: crawl-tilt 2.5s ease-in-out 4s backwards;
 
 			&::-webkit-scrollbar {
 				display: none;
@@ -212,6 +211,13 @@
 			}
 		}
 
+		/* The content fades in after the intro. Not the whole plane, so a flicked Grogu stays visible */
+		header,
+		main,
+		.crawl-tail > :global(:not(.scene-container)) {
+			animation: crawl-fade-in 2.5s ease-in-out 4s backwards;
+		}
+
 		/* Grogu and the + button ride along on the crawl below the content */
 		.crawl-tail {
 			position: relative;
@@ -223,9 +229,14 @@
 		}
 	}
 
-	@keyframes crawl-in {
+	@keyframes crawl-tilt {
 		from {
 			transform: rotateX(0);
+		}
+	}
+
+	@keyframes crawl-fade-in {
+		from {
 			opacity: 0;
 		}
 	}
@@ -254,6 +265,9 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.crawl-stage.crawl .crawl-plane,
+		.crawl-stage.crawl header,
+		.crawl-stage.crawl main,
+		.crawl-stage.crawl .crawl-tail > :global(:not(.scene-container)),
 		.crawl-intro {
 			animation-duration: 0.01s;
 			animation-delay: 0s;
